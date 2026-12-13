@@ -391,8 +391,8 @@ textarea {
   border: 1px solid var(--lg-droplet-border);
   box-shadow: var(--lg-droplet-shadow);
   transition:
-    transform 0.52s cubic-bezier(0.32, 1.38, 0.56, 1),
-    width 0.44s cubic-bezier(0.32, 1.38, 0.56, 1),
+    transform 0.46s cubic-bezier(0.24, 1.09, 0.36, 1),
+    width 0.38s cubic-bezier(0.24, 1.09, 0.36, 1),
     scale 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
     opacity 0.2s ease,
     box-shadow 0.25s ease;
@@ -415,18 +415,32 @@ textarea {
 }
 
 @keyframes lgLiquidStretch {
-  0% {
-    scale: 1 1;
-  }
-  38% {
-    scale: 1.14 0.88;
-  }
-  74% {
-    scale: 0.96 1.04;
-  }
-  100% {
-    scale: 1 1;
-  }
+  0%, 100% { scale: 1; }
+  24% { scale: 1.23 0.88; }
+  62% { scale: 0.95 1.06; }
+  84% { scale: 1.025 0.985; }
+}
+
+/* Keep the lens below the labels. Only the reflection follows a drag. */
+.lg-active-droplet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 65% 80% at 28% 0%, rgb(255 255 255 / 32%), transparent),
+    linear-gradient(165deg, transparent 52%, rgb(110 164 235 / 14%));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 44%), inset 0 -1px 1px rgb(72 110 160 / 16%);
+}
+.lg-active-droplet.is-scrubbing::before {
+  background: radial-gradient(ellipse 62% 100% at var(--lens-x, 50%) 0%, rgb(255 255 255 / 60%), rgb(116 184 255 / 20%) 58%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.nav-tabs):active .lg-active-droplet:not(.is-scrubbing) { scale: 0.94 0.9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-active-droplet.is-scrubbing { scale: 1; }
+  .lg-active-droplet.is-morphing .lg-droplet-glint { animation: none; }
 }
 
 .lg-droplet-glint {
@@ -675,7 +689,8 @@ textarea {
     position: fixed;
     right: max(16px, calc((100vw - 228px) / 2));
     left: auto;
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    --dock-inset: max(10px, calc(env(safe-area-inset-bottom, 0px) - 14px));
+    bottom: var(--dock-inset);
     width: 228px;
     height: 44px;
     max-width: calc(100vw - 32px);
@@ -727,7 +742,7 @@ textarea {
     width: 44px;
     height: 44px;
     right: 14px;
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--dock-inset) + 2px);
     padding: 0;
     gap: 0;
     justify-content: center;
@@ -764,7 +779,7 @@ textarea {
   }
 
   .main-container {
-    padding: 4px 10px calc(96px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 10px max(76px, calc(52px + env(safe-area-inset-bottom, 0px)));
   }
 }
 
@@ -3969,7 +3984,7 @@ textarea {
 /* Mobile Layout Spacing & Grid Overrides */
 @media (max-width: 640px) {
   .main-container {
-    padding: 4px 10px calc(96px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 10px max(76px, calc(52px + env(safe-area-inset-bottom, 0px)));
   }
 
   .box-panel,
@@ -4068,7 +4083,7 @@ textarea {
   .card-flip-scene.is-spotlight,
   .stack-shadow-card,
   .hit-shockwave-ring {
-    width: clamp(232px, min(74vw, 37dvh), 292px);
+    width: clamp(184px, min(74vw, calc((100dvh - 364px - env(safe-area-inset-top, 0px)) / 1.4)), 292px);
   }
 
   .spotlight-controls .btn-primary,
@@ -4084,7 +4099,35 @@ textarea {
   }
 
   .spotlight-strip {
+    width: 100%;
+    flex-wrap: nowrap;
     gap: 7px;
+  }
+
+  .spotlight-thumb-slot {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+}
+
+@media (max-width: 360px), (max-width: 640px) and (max-height: 720px) {
+  .spotlight-stage { gap: 7px; }
+  .spotlight-controls { gap: 6px; }
+  .spotlight-controls :is(.btn-secondary, .btn-primary, .btn-gold) {
+    padding-inline: 10px;
+    font-size: 0.8rem;
+  }
+  .spotlight-hit-banner {
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    padding-inline: 8px;
+  }
+  .spotlight-thumb-slot { height: 65px; }
+}
+
+@media (max-width: 640px) {
+  .spotlight-strip {
+    max-width: 380px;
   }
 
   .binder-grid {
@@ -4182,9 +4225,9 @@ textarea {
 /* Balanced vertical centering on taller / fullscreen iOS viewports */
 @media (max-width: 640px) and (min-height: 740px) {
   .spotlight-stage {
-    min-height: calc(100dvh - 190px);
+    min-height: calc(100dvh - 225px - env(safe-area-inset-top, 0px));
     justify-content: center;
-    gap: 14px;
+    gap: 10px;
   }
 
   .spotlight-thumb-slot {
@@ -5901,5 +5944,21 @@ textarea {
 
   .modal-card-preview-box .card-front.has-tilt:hover {
     transform: none !important;
+  }
+}
+
+
+/* A short reflection across the control as pressure is released. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.icon-btn, .btn-secondary):not(:disabled) {
+    background-image: linear-gradient(112deg, transparent 35%, rgb(255 255 255 / 32%) 49%, transparent 63%);
+    background-repeat: no-repeat;
+    background-size: 300% 100%;
+    background-position: 0% 50%;
+    transition: background-position 0.48s ease-out, transform 0.26s cubic-bezier(0.25, 1.5, 0.45, 1), border-color 0.16s ease;
+  }
+  :is(.icon-btn, .btn-secondary):not(:disabled):active {
+    background-position: 100% 50%;
+    transition-duration: 0.08s;
   }
 }

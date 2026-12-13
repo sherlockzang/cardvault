@@ -141,7 +141,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) return;
     setIsMorphing(true);
-    const id = window.setTimeout(() => setIsMorphing(false), 400);
+    const id = window.setTimeout(() => setIsMorphing(false), 480);
     return () => window.clearTimeout(id);
   }, [activeTab]);
 
@@ -259,6 +259,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       const targetBtn = tabRefs.current[targetTab];
       const w = targetBtn?.offsetWidth ?? d.dropletWidth;
       const clampedLeft = Math.max(4, Math.min(rect.width - w - 4, localX - w / 2));
+      navEl.style.setProperty('--lens-x', `${Math.round(20 + 60 * localX / rect.width)}%`);
       setScrubLeft(clampedLeft);
       setScrubTargetTab(targetTab);
     }
@@ -280,7 +281,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       } catch {
         // Ignore
       }
-      if (finalTab && finalTab !== activeTab) {
+      if (e.type !== 'pointercancel' && finalTab && finalTab !== activeTab) {
         onTabChange(finalTab);
       }
       window.setTimeout(() => {
