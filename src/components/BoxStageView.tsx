@@ -431,12 +431,17 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
     // Full 5-card Pack Review after all 5 cards are revealed
     const newCardsInPack = cards.filter((c) => c.isNewCardNo).length;
     const specialHitsInPack = cards.filter((c) => c.variantId !== 'base').length;
-    const hasLandscapeInPack = cards.some(
+    const landscapeReviewCards = cards.filter(
       (c) => catalogMap.get(c.cardNo)?.orientation === 'landscape'
     );
-    const portraitCountInPack = cards.filter(
+    const portraitReviewCards = cards.filter(
       (c) => catalogMap.get(c.cardNo)?.orientation !== 'landscape'
-    ).length;
+    );
+    const hasLandscapeInPack = landscapeReviewCards.length > 0;
+    const orderedReviewCards = hasLandscapeInPack
+      ? [...landscapeReviewCards, ...portraitReviewCards]
+      : cards;
+    const portraitCountInPack = portraitReviewCards.length;
 
     return (
       <div className="rip-stage">
@@ -482,62 +487,71 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
         </div>
 
         <div className={`rip-cards-row ${hasLandscapeInPack ? 'has-landscape' : ''}`}>
-          {cards.map((pulled, rIdx) => {
+          {orderedReviewCards.map((pulled, rIdx) => {
             const def = catalogMap.get(pulled.cardNo);
             if (!def) return null;
+            const prevDef = rIdx > 0 ? catalogMap.get(orderedReviewCards[rIdx - 1].cardNo) : undefined;
+            const needsBreak =
+              hasLandscapeInPack &&
+              prevDef?.orientation === 'landscape' &&
+              def.orientation !== 'landscape';
             return (
-              <div
-                key={pulled.instanceId}
-                className={`rip-review-item ${def.orientation === 'landscape' ? 'is-landscape' : ''}`}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                  ['--stagger-i' as string]: rIdx,
-                }}
-              >
-                <TradingCard
-                  collection={collection}
-                  card={def}
-                  variantId={pulled.variantId}
-                  serialNumber={pulled.serialNumber}
-                  printRun={pulled.printRun}
-                  revealed={true}
-                  isNewCardNo={pulled.isNewCardNo}
-                  onInspect={() => onInspectCard(def.cardNo)}
-                />
+              <React.Fragment key={pulled.instanceId}>
+                {needsBreak && <div className="rip-orientation-break" aria-hidden="true" />}
                 <div
+                  className={`rip-review-item ${def.orientation === 'landscape' ? 'is-landscape' : ''}`}
                   style={{
                     display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    fontSize: '0.73rem',
-                    color: 'var(--text-secondary)',
-                    padding: '0 4px',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    ['--stagger-i' as string]: rIdx,
                   }}
                 >
-                  <span>
-                    {pulled.isNewCardNo ? (
-                      <strong style={{ color: 'var(--status-success)' }}>首次入册</strong>
-                    ) : (
-                      <span>重复收藏</span>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    style={{ color: 'var(--champ-gold)', fontWeight: 600 }}
-                    onClick={() => onInspectCard(def.cardNo)}
+                  <TradingCard
+                    collection={collection}
+                    card={def}
+                    variantId={pulled.variantId}
+                    serialNumber={pulled.serialNumber}
+                    printRun={pulled.printRun}
+                    revealed={true}
+                    isNewCardNo={pulled.isNewCardNo}
+                    onInspect={() => onInspectCard(def.cardNo)}
+                  />
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: '0.73rem',
+                      color: 'var(--text-secondary)',
+                      padding: '0 4px',
+                    }}
                   >
-                    卡背与详情 →
-                  </button>
+                    <span>
+                      {pulled.isNewCardNo ? (
+                        <strong style={{ color: 'var(--status-success)' }}>首次入册</strong>
+                      ) : (
+                        <span>重复收藏</span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      style={{ color: 'var(--champ-gold)', fontWeight: 600 }}
+                      onClick={() => onInspectCard(def.cardNo)}
+                    >
+                      卡背与详情 →
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </React.Fragment>
             );
           })}
 
           <div
             className={`rip-review-item rip-next-pack-slot ${
-              hasLandscapeInPack && portraitCountInPack % 2 === 0 ? 'is-full-bar' : ''
+              hasLandscapeInPack
+                ? `${portraitCountInPack % 2 === 0 ? 'is-full-bar ' : ''}is-tablet-full-bar`
+                : ''
             }`}
             style={{ ['--stagger-i' as string]: cards.length }}
           >
@@ -562,15 +576,18 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
                 <img
                   src={assetUrl(collection.crestAsset)}
                   alt={collection.crestAlt}
+                  data-logo-id={collection.id}
                   className={`rip-next-pack-crest${
                     collection.crestShape === 'wide' ? ' is-wide-logo' : ''
                   }`}
                 />
-                <span className="rip-next-pack-kicker">PACK COMPLETE</span>
-                <strong className="rip-next-pack-title">本包战果</strong>
-                <div className="rip-next-pack-stats">
-                  <span className="is-new">新入册 {newCardsInPack}/5</span>
-                  <span className="is-hit">特卡 {specialHitsInPack} 张</span>
+                <div className="rip-next-pack-copy">
+                  <span className="rip-next-pack-kicker">PACK COMPLETE</span>
+                  <strong className="rip-next-pack-title">本包战果</strong>
+                  <div className="rip-next-pack-stats">
+                    <span className="is-new">新入册 {newCardsInPack}/5</span>
+                    <span className="is-hit">特卡 {specialHitsInPack} 张</span>
+                  </div>
                 </div>
               </div>
 

@@ -1,0 +1,30 @@
+{
+  "name": "CardVault · 典藏卡盒",
+  "short_name": "CardVault",
+  "description": "Topps 多系列典藏卡盒拆卡模拟（拜仁慕尼黑 / F1 2026 铁盒 / F1 2025 75周年）",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07080c",
+  "theme_color": "#07080c",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

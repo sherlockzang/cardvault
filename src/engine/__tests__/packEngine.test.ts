@@ -94,6 +94,11 @@ describe('Real 280-card catalog integration', () => {
       (c) => c.series === 'squad' && c.subject === 'Harry Kane'
     );
     expect(kaneSquad.length).toBeGreaterThanOrEqual(24);
+    const bayernDuos = CARD_CATALOG.filter((c) => c.series === 'duos_team');
+    expect(bayernDuos).toHaveLength(30);
+    expect(bayernDuos.every((c) => c.orientation === 'landscape')).toBe(true);
+    const mullerDier = CARD_CATALOG.find((c) => c.code === 'FCB-199');
+    expect(mullerDier?.orientation).toBe('landscape');
   });
 
   it('pulls valid Topps packs from the real 280-card catalog', () => {
