@@ -115,17 +115,17 @@ export const PoolConfigView: React.FC<PoolConfigViewProps> = ({
           <div>
             <h2 style={{ margin: '0 0 4px', fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <ShieldCheck size={20} color="var(--status-success)" />
-              {collection.labels.brandTitleShort} · 独立本地存档与编号池
+              {collection.labels.brandTitleShort} · 存档与编号池
             </h2>
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
               当前为第 {save.currentBox.boxNumber} 盒 · 累计已拆 {save.totalPacksOpened} 包 · 已入册 {Object.keys(save.binder).length}/{catalog.length} 独立卡号。本系列数据与其他卡盒完全隔离。
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button type="button" className="btn-secondary" onClick={onExportSave}>
+          <div className="save-actions">
+            <button type="button" title="导出 JSON 存档" className="btn-secondary" onClick={onExportSave}>
               <Download size={15} />
-              <span>导出存档 JSON</span>
+              <span>导出存档</span>
             </button>
             <button
               type="button"

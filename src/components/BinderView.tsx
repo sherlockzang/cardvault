@@ -312,6 +312,7 @@ export const BinderView: React.FC<BinderViewProps> = ({
           <input
             type="search"
             className="search-input"
+            aria-label={labels.searchPlaceholder}
             placeholder={labels.searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -340,7 +341,7 @@ export const BinderView: React.FC<BinderViewProps> = ({
         >
           <option value="all">全部状态</option>
           <option value="owned">已拥有 ({uniqueOwnedCount})</option>
-          <option value="missing">未拥有 / 缺卡 ({catalog.length - uniqueOwnedCount})</option>
+          <option value="missing">缺卡 ({catalog.length - uniqueOwnedCount})</option>
         </select>
 
         <select
@@ -350,11 +351,11 @@ export const BinderView: React.FC<BinderViewProps> = ({
           aria-label="按稀有度筛选"
         >
           <option value="all">全部版本/工艺</option>
-          <option value="has_auto">已拥签字卡 (Auto)</option>
-          <option value="has_relic">已拥物料卡 (Relic)</option>
-          <option value="has_parallel">已拥平行卡</option>
-          <option value="has_numbered">已拥带编卡</option>
-          <option value="has_1_of_1">已拥 1/1 Foilfractor</option>
+          <option value="has_auto">已拥有签字卡</option>
+          <option value="has_relic">已拥有物料卡</option>
+          <option value="has_parallel">已拥有平行卡</option>
+          <option value="has_numbered">已拥有带编卡</option>
+          <option value="has_1_of_1">已拥有 1/1</option>
           <option value="eligible_1_of_1">卡池含 1/1 档位</option>
         </select>
 
@@ -364,7 +365,7 @@ export const BinderView: React.FC<BinderViewProps> = ({
           onChange={(e) => setSortMode(e.target.value as SortMode)}
           aria-label="排序方式"
         >
-          <option value="cardNo">卡号正序 (001→{String(catalog.length).padStart(3, '0')})</option>
+          <option value="cardNo">卡号升序</option>
           <option value="count_desc">持有总数最多</option>
           <option value="rarity_desc">最高稀有度优先</option>
         </select>

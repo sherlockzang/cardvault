@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Award,
   Calendar,
@@ -48,6 +48,8 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   onNavigateCard,
   onClose,
 }) => {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { panelRef.current?.scrollTo(0, 0); }, [card?.cardNo]);
   const { seriesMap, variantMap, labels } = collection;
   const [previewVariant, setPreviewVariant] = useState<VariantId>('base');
   const [showCardBack, setShowCardBack] = useState(false);
@@ -149,7 +151,42 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
       aria-modal="true"
       aria-label={`${card.code} ${card.title} 详情`}
     >
-      <div className={`modal-panel ${isLandscape ? 'is-landscape' : ''}`}>
+      <div ref={panelRef} className={`modal-panel ${isLandscape ? 'is-landscape' : ''}`}>
+        <div className="detail-navigation">
+          <span className="detail-position">{card.code} / {totalCards}</span>
+          {onNavigateCard && (
+            <>
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={card.cardNo <= 1}
+                onClick={() => onNavigateCard(card.cardNo - 1)}
+                aria-label="上一张卡片"
+                title="上一张 (←)"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={card.cardNo >= totalCards}
+                onClick={() => onNavigateCard(card.cardNo + 1)}
+                aria-label="下一张卡片"
+                title="下一张 (→)"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onClose}
+            aria-label="关闭卡片详情"
+          >
+            <X size={18} />
+          </button>
+        </div>
         <div className="modal-left">
           <div className={`modal-flip-scene modal-card-preview-box ${isLandscape ? 'is-landscape' : ''}`}>
             <div className={`modal-flip-inner ${showCardBack ? 'is-flipped' : ''}`}>
@@ -369,7 +406,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                <span className="badge-code" style={{ position: 'static', fontSize: '0.78rem' }}>
+                <span className="badge-code detail-code" style={{ position: 'static', fontSize: '0.78rem' }}>
                   {card.code} / {totalCards}
                 </span>
                 <span
@@ -404,40 +441,6 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   ? `${card.subject} · ${card.subtitle}`
                   : card.subtitle}
               </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-              {onNavigateCard && (
-                <>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    disabled={card.cardNo <= 1}
-                    onClick={() => onNavigateCard(card.cardNo - 1)}
-                    aria-label="上一张卡片"
-                    title="上一张 (←)"
-                  >
-                    <ChevronLeft size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    disabled={card.cardNo >= totalCards}
-                    onClick={() => onNavigateCard(card.cardNo + 1)}
-                    aria-label="下一张卡片"
-                    title="下一张 (→)"
-                  >
-                    <ChevronRight size={18} />
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={onClose}
-                aria-label="关闭卡片详情"
-              >
-                <X size={18} />
-              </button>
             </div>
           </div>
 

@@ -527,7 +527,7 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
                       padding: '0 4px',
                     }}
                   >
-                    <span>
+                    <span className="review-status">
                       {pulled.isNewCardNo ? (
                         <strong style={{ color: 'var(--status-success)' }}>首次入册</strong>
                       ) : (
@@ -539,7 +539,7 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
                       style={{ color: 'var(--champ-gold)', fontWeight: 600 }}
                       onClick={() => onInspectCard(def.cardNo)}
                     >
-                      卡背与详情 →
+                      <span className="review-link-prefix">卡背与</span>详情 →
                     </button>
                   </div>
                 </div>
