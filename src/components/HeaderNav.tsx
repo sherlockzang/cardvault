@@ -1,3 +1,4 @@
+import { useLens } from './useLens';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -59,7 +60,6 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
     left: 0,
     width: 0,
   });
-  const [isMorphing, setIsMorphing] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [themeSpin, setThemeSpin] = useState(false);
@@ -76,6 +76,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
+    startY: number;
+    target?: ActiveTab;
     isScrubbing: boolean;
     dropletWidth: number;
   } | null>(null);
@@ -130,20 +132,6 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       };
     }
   }, [isMinimized, measureActiveDroplet]);
-
-  // Fluid mercury stretch-morph briefly whenever tab switches
-  const prevTabRef = useRef<ActiveTab>(activeTab);
-  useEffect(() => {
-    if (prevTabRef.current === activeTab) return;
-    prevTabRef.current = activeTab;
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
-    setIsMorphing(true);
-    const id = window.setTimeout(() => setIsMorphing(false), 480);
-    return () => window.clearTimeout(id);
-  }, [activeTab]);
 
   // Scroll-direction Threads-style collapse / expand hardened against iOS Safari bounce & bar resize
   useEffect(() => {
@@ -231,6 +219,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
     dragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
+      startY: e.clientY,
       isScrubbing: false,
       dropletWidth: activeBtn?.offsetWidth ?? dropletRect.width,
     };
@@ -242,6 +231,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
     if (!d || !navEl || d.pointerId !== e.pointerId) return;
 
     const deltaX = Math.abs(e.clientX - d.startX);
+    if (!d.isScrubbing && deltaX < Math.abs(e.clientY - d.startY)) return;
     if (!d.isScrubbing && deltaX > 6) {
       d.isScrubbing = true;
       suppressNextClickRef.current = true;
@@ -261,6 +251,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       const clampedLeft = Math.max(4, Math.min(rect.width - w - 4, localX - w / 2));
       navEl.style.setProperty('--lens-x', `${Math.round(20 + 60 * localX / rect.width)}%`);
       setScrubLeft(clampedLeft);
+      d.target = targetTab;
       setScrubTargetTab(targetTab);
     }
   };
@@ -271,7 +262,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
     if (!d || d.pointerId !== e.pointerId) return;
 
     if (d.isScrubbing) {
-      const finalTab = scrubTargetTab;
+      const finalTab = d.target;
       setScrubLeft(null);
       setScrubTargetTab(null);
       try {
@@ -302,6 +293,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   const dropletW = scrubTargetTab
     ? tabRefs.current[scrubTargetTab]?.offsetWidth ?? dropletRect.width
     : dropletRect.width;
+  useLens(navRef, dropletX, dropletW, scrubLeft !== null);
 
   const handleTabClick = (tab: ActiveTab, e: React.MouseEvent<HTMLButtonElement>) => {
     if (isMinimized) {
@@ -375,12 +367,10 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           onPointerCancel={endScrubGesture}
         >
           <div
-            className={`lg-active-droplet ${isMorphing ? 'is-morphing' : ''} ${
+            className={`lg-active-droplet ${
               scrubLeft !== null ? 'is-scrubbing' : ''
             }`}
             style={{
-              width: dropletW > 0 ? `${dropletW}px` : undefined,
-              transform: `translate3d(${dropletX}px, 0, 0)`,
               opacity: dropletW > 0 ? 1 : 0,
             }}
             aria-hidden="true"

@@ -390,87 +390,40 @@ textarea {
   background: var(--lg-droplet-bg);
   border: 1px solid var(--lg-droplet-border);
   box-shadow: var(--lg-droplet-shadow);
-  transition:
-    transform 0.46s cubic-bezier(0.24, 1.09, 0.36, 1),
-    width 0.38s cubic-bezier(0.24, 1.09, 0.36, 1),
-    scale 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
-    opacity 0.2s ease,
-    box-shadow 0.25s ease;
-  will-change: transform, width;
+  transition: opacity 0.18s, scale 0.24s cubic-bezier(0.2, 1.4, 0.4, 1), box-shadow 0.2s;
+  will-change: transform;
 }
-
-.lg-active-droplet.is-scrubbing {
-  transition:
-    width 0.14s ease-out,
-    scale 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-    opacity 0.15s ease;
-  scale: 1.07 1.15;
-  box-shadow:
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.48),
-    0 6px 20px rgba(0, 0, 0, 0.3);
-}
-
-.lg-active-droplet.is-morphing:not(.is-scrubbing) {
-  animation: lgLiquidStretch 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes lgLiquidStretch {
-  0%, 100% { scale: 1; }
-  24% { scale: 1.23 0.88; }
-  62% { scale: 0.95 1.06; }
-  84% { scale: 1.025 0.985; }
-}
-
-/* Keep the lens below the labels. Only the reflection follows a drag. */
-.lg-active-droplet::before {
+.lg-active-droplet::before, .lg-droplet-glint {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
+}
+.lg-active-droplet::before {
   background:
-    radial-gradient(ellipse 65% 80% at 28% 0%, rgb(255 255 255 / 32%), transparent),
-    linear-gradient(165deg, transparent 52%, rgb(110 164 235 / 14%));
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / 44%), inset 0 -1px 1px rgb(72 110 160 / 16%);
+    radial-gradient(ellipse 72% 75% at 28% 0%, rgb(255 255 255 / 38%), transparent),
+    linear-gradient(160deg, transparent 48%, rgb(115 177 248 / 17%));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 55%), inset 0 -1px 2px rgb(66 114 176 / 22%);
+}
+.lg-droplet-glint {
+  opacity: var(--glow, 0);
+  transform: translateX(var(--shine, 0%));
+  background:
+    radial-gradient(ellipse 46% 50% at 50% 0%, white, transparent),
+    radial-gradient(ellipse 48% 60% at 45% 110%, rgb(123 203 255 / 75%), transparent),
+    linear-gradient(115deg, transparent 28%, rgb(255 255 255 / 46%), transparent 72%);
+}
+.lg-active-droplet.is-scrubbing {
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / 65%), 0 3px 10px rgb(25 60 108 / 26%);
 }
 .lg-active-droplet.is-scrubbing::before {
-  background: radial-gradient(ellipse 62% 100% at var(--lens-x, 50%) 0%, rgb(255 255 255 / 60%), rgb(116 184 255 / 20%) 58%, transparent);
+  background: radial-gradient(ellipse 68% 115% at var(--lens-x, 50%) 0%, rgb(255 255 255 / 68%), rgb(116 184 255 / 24%) 65%, transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.nav-tabs):active .lg-active-droplet:not(.is-scrubbing) { scale: 0.94 0.9; }
+  .nav-tabs:active .lg-active-droplet:not(.is-scrubbing) { scale: 0.94 0.9; }
+  .lg-active-droplet.is-scrubbing { scale: 1.05 1.14; }
+  .nav-tabs.is-scrubbing .nav-tab.active svg { translate: 0 -1px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .lg-active-droplet.is-scrubbing { scale: 1; }
-  .lg-active-droplet.is-morphing .lg-droplet-glint { animation: none; }
-}
-
-.lg-droplet-glint {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    112deg,
-    transparent 15%,
-    rgba(255, 255, 255, 0.52) 45%,
-    transparent 74%
-  );
-  transform: translateX(-125%);
-  opacity: 0;
-}
-
-.lg-active-droplet.is-morphing .lg-droplet-glint {
-  animation: lgDropletGlintSweep 0.46s ease-out both;
-}
-
-@keyframes lgDropletGlintSweep {
-  0% {
-    transform: translateX(-125%);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translateX(125%);
-    opacity: 0;
-  }
-}
-
 .nav-tab {
   position: relative;
   z-index: 1;
