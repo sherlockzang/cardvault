@@ -7,6 +7,34 @@ export function useLens(host: { current: HTMLElement | null }, left: number, wid
   useLayoutEffect(() => {
     const el = host.current?.querySelector<HTMLElement>('.lg-active-droplet');
     if (!el || !width) { state.current.w = 0; return; }
+    // Wide desktop tabs vary substantially in width. Interpolate only a
+    // compositor transform, without relaying out the header on every frame.
+    if (window.matchMedia('(min-width: 961px)').matches) {
+      const previous = state.current;
+      const moving = previous.w !== 0 && !dragging &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.style.transition = moving ? 'transform 240ms cubic-bezier(.22,.8,.25,1)' : 'none';
+      el.style.transformOrigin = 'left center';
+      el.style.width = '150px';
+      el.style.transform = `translate3d(${left}px,0,0) scaleX(${width / 150})`;
+      if (moving && previous.x !== left) {
+        const direction = Math.sign(left - previous.x);
+        const glint = el.querySelector<HTMLElement>('.lg-droplet-glint');
+        glint?.getAnimations().forEach(animation => animation.cancel());
+        glint?.animate([
+          { transform: `translateX(${-40 * direction}%)`, opacity: 0 },
+          { opacity: 0.55, offset: 0.38 },
+          { transform: `translateX(${40 * direction}%)`, opacity: 0 },
+        ], { duration: 240, easing: 'ease-out' });
+      }
+      Object.assign(previous, { x: left, w: width, v: 0, lastDrag: 0, stretch: 0, light: 0 });
+      return;
+    }
+    if (el.style.transformOrigin) {
+      el.style.removeProperty('transition');
+      el.style.removeProperty('transform-origin');
+      state.current.w = 0;
+    }
     const s = state.current;
     const goal = left + width / 2;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');

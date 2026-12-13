@@ -1,3 +1,4 @@
+import { usePageSlice } from './usePageSlice';
 import React, { useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, Search, Sparkles } from 'lucide-react';
 import type { CollectionDefinition } from '../config/collections';
@@ -184,6 +185,8 @@ export const BinderView: React.FC<BinderViewProps> = ({
     () => filteredCards.some((c) => c.orientation === 'landscape'),
     [filteredCards]
   );
+
+  const page = usePageSlice(filteredCards, 24);
 
   return (
     <div>
@@ -414,7 +417,7 @@ export const BinderView: React.FC<BinderViewProps> = ({
         </div>
       ) : (
         <div className={`binder-grid ${hasLandscapeCards ? 'has-landscape' : ''}`}>
-          {filteredCards.map((card) => {
+          {page.rows.map((card) => {
             const entry = binder[card.cardNo];
             const isLandscape = card.orientation === 'landscape';
             if (!entry) {
@@ -511,6 +514,11 @@ export const BinderView: React.FC<BinderViewProps> = ({
             );
           })}
         </div>
+      )}
+      {page.more && (
+        <button ref={page.trigger} type="button" className="btn-secondary page-more" onClick={page.next}>
+          加载更多卡片
+        </button>
       )}
     </div>
   );

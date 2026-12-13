@@ -70,7 +70,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
     typeof window !== 'undefined' ? window.innerHeight : 0
   );
 
-  const [scrubLeft, setScrubLeft] = useState<number | null>(null);
+  const [scrubRect, setScrubRect] = useState<{ left: number; width: number } | null>(null);
   const [scrubTargetTab, setScrubTargetTab] = useState<ActiveTab | null>(null);
   const suppressNextClickRef = useRef(false);
   const dragRef = useRef<{
@@ -85,10 +85,9 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   const measureActiveDroplet = useCallback(() => {
     const activeBtn = tabRefs.current[activeTab];
     if (!activeBtn) return;
-    setDropletRect({
-      left: activeBtn.offsetLeft,
-      width: activeBtn.offsetWidth,
-    });
+    const left = activeBtn.offsetLeft;
+    const width = activeBtn.offsetWidth;
+    setDropletRect(old => old.left === left && old.width === width ? old : { left, width });
   }, [activeTab]);
 
   useLayoutEffect(() => {
@@ -120,18 +119,6 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   useEffect(() => {
     setIsMinimized(false);
   }, [activeTab]);
-
-  // Re-measure droplet once dock finishes expanding
-  useEffect(() => {
-    if (!isMinimized) {
-      const raf = window.requestAnimationFrame(() => measureActiveDroplet());
-      const timer = window.setTimeout(() => measureActiveDroplet(), 380);
-      return () => {
-        window.cancelAnimationFrame(raf);
-        window.clearTimeout(timer);
-      };
-    }
-  }, [isMinimized, measureActiveDroplet]);
 
   // Scroll-direction Threads-style collapse / expand hardened against iOS Safari bounce & bar resize
   useEffect(() => {
@@ -215,6 +202,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   const handleNavPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (isMinimized) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    suppressNextClickRef.current = false;
     const activeBtn = tabRefs.current[activeTab];
     dragRef.current = {
       pointerId: e.pointerId,
@@ -229,6 +217,10 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
     const d = dragRef.current;
     const navEl = navRef.current;
     if (!d || !navEl || d.pointerId !== e.pointerId) return;
+    if (!d.isScrubbing && e.pointerType === 'mouse' && !(e.buttons & 1)) {
+      dragRef.current = null;
+      return;
+    }
 
     const deltaX = Math.abs(e.clientX - d.startX);
     if (!d.isScrubbing && deltaX < Math.abs(e.clientY - d.startY)) return;
@@ -246,11 +238,24 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       const rect = navEl.getBoundingClientRect();
       const localX = e.clientX - rect.left;
       const targetTab = findNearestTab(localX);
-      const targetBtn = tabRefs.current[targetTab];
-      const w = targetBtn?.offsetWidth ?? d.dropletWidth;
+      // Interpolate the lens width between adjacent tab centers while dragging.
+      let w = d.dropletWidth;
+      let previousCenter = 0;
+      for (const tab of TAB_ORDER) {
+        const button = tabRefs.current[tab];
+        if (!button) continue;
+        const center = button.offsetLeft + button.offsetWidth / 2;
+        if (previousCenter && localX < center) {
+          const t = Math.max(0, (localX - previousCenter) / (center - previousCenter));
+          w += t * (button.offsetWidth - w);
+          break;
+        }
+        previousCenter = center;
+        w = button.offsetWidth;
+      }
       const clampedLeft = Math.max(4, Math.min(rect.width - w - 4, localX - w / 2));
       navEl.style.setProperty('--lens-x', `${Math.round(20 + 60 * localX / rect.width)}%`);
-      setScrubLeft(clampedLeft);
+      setScrubRect({ left: clampedLeft, width: w });
       d.target = targetTab;
       setScrubTargetTab(targetTab);
     }
@@ -263,7 +268,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
 
     if (d.isScrubbing) {
       const finalTab = d.target;
-      setScrubLeft(null);
+      setScrubRect(null);
       setScrubTargetTab(null);
       try {
         if (navEl?.hasPointerCapture(e.pointerId)) {
@@ -289,11 +294,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   };
 
   const highlightedTab = scrubTargetTab ?? activeTab;
-  const dropletX = scrubLeft !== null ? scrubLeft : dropletRect.left;
-  const dropletW = scrubTargetTab
-    ? tabRefs.current[scrubTargetTab]?.offsetWidth ?? dropletRect.width
-    : dropletRect.width;
-  useLens(navRef, dropletX, dropletW, scrubLeft !== null);
+  const { left: dropletX, width: dropletW } = scrubRect ?? dropletRect;
+  useLens(navRef, dropletX, dropletW, scrubRect !== null);
 
   const handleTabClick = (tab: ActiveTab, e: React.MouseEvent<HTMLButtonElement>) => {
     if (isMinimized) {
@@ -301,7 +303,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       setIsMinimized(false);
       return;
     }
-    if (suppressNextClickRef.current) return;
+    if (suppressNextClickRef.current || tab === activeTab) return;
     onTabChange(tab);
   };
 
@@ -347,7 +349,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
 
         <nav
           ref={navRef}
-          className={`nav-tabs ${scrubLeft !== null ? 'is-scrubbing' : ''} ${
+          className={`nav-tabs ${scrubRect !== null ? 'is-scrubbing' : ''} ${
             isMinimized ? 'is-minimized' : ''
           }`}
           aria-label="主导航"
@@ -368,7 +370,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
         >
           <div
             className={`lg-active-droplet ${
-              scrubLeft !== null ? 'is-scrubbing' : ''
+              scrubRect !== null ? 'is-scrubbing' : ''
             }`}
             style={{
               opacity: dropletW > 0 ? 1 : 0,

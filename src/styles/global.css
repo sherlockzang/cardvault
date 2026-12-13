@@ -6021,3 +6021,13 @@ textarea {
   .switcher-crest.is-wide-logo { max-width: min(84px, 20vw); }
   .switcher-topps-logo { height: 16px; }
 }
+
+@media (min-width: 961px) {
+  html { scrollbar-gutter: stable; }
+  .nav-tabs .nav-tab { transition: color 0.12s ease, background-color 0.12s ease; }
+  .nav-tabs .nav-tab:active { transform: none; }
+  .nav-tabs .nav-tab:active svg { transform: scale(0.96); }
+  .nav-tabs:active .lg-active-droplet:not(.is-scrubbing) { scale: 1; }
+  .nav-tabs .lg-active-droplet.is-scrubbing { scale: 1 1.06; }
+}
+.page-more { display: flex; margin: 16px auto; }

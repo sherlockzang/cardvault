@@ -1,3 +1,4 @@
+import { usePageSlice } from './usePageSlice';
 import React, { useMemo, useState } from 'react';
 import { CalendarClock, History, PackageCheck } from 'lucide-react';
 import type { CollectionDefinition } from '../config/collections';
@@ -35,6 +36,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       return b.packNumber - a.packNumber;
     });
   }, [history, selectedBox]);
+
+  const page = usePageSlice(filtered, 8);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -75,7 +78,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           暂无拆包记录，请前往「拆盒台」拆开第一包卡。
         </div>
       ) : (
-        filtered.map((pack) => (
+        page.rows.map((pack) => (
           <div key={pack.id} className="panel-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -125,6 +128,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     onClick={() => onInspectCard(def.cardNo)}
                   >
                     <img
+                      loading="lazy"
                       src={assetUrl(def.photoPath)}
                       alt={def.title}
                       className={`history-mini-thumb ${def.orientation === 'landscape' ? 'is-landscape' : ''}`}
@@ -158,6 +162,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             </div>
           </div>
         ))
+      )}
+      {page.more && (
+        <button ref={page.trigger} type="button" className="btn-secondary page-more" onClick={page.next}>
+          加载更多拆包记录
+        </button>
       )}
     </div>
   );
