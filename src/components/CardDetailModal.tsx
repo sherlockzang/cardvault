@@ -361,6 +361,9 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
               {pvCfg.shortLabel}
               <ChevronDown size={15} />
               <select aria-label="切换预览版本" value={previewVariant}
+                onPointerDown={e => e.currentTarget.setAttribute('data-pointer', '')}
+                onBlur={e => e.currentTarget.removeAttribute('data-pointer')}
+                onKeyDown={e => e.currentTarget.removeAttribute('data-pointer')}
                 onChange={e => selectVariant(e.target.value as VariantId)}>
                 {variants.map(({ id, cfg, count, remaining }) => (
                   <option key={id} value={id}>

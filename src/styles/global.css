@@ -3773,7 +3773,7 @@ textarea {
 }
 
 
-.preview-tools { margin-top: 8px; }
+.preview-tools { margin-top: 8px; flex-wrap: wrap; }
 .detail-intro h2 { text-wrap: balance; }
 .detail-folds summary { list-style: none; }
 .detail-folds summary::-webkit-details-marker { display: none; }
@@ -3803,13 +3803,18 @@ textarea {
   justify-content: space-between;
 }
 .preview-picker, .preview-tools .btn-secondary {
-  min-height: 42px;
+  flex: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  min-height: 44px;
   padding: 0 13px;
   font-size: .8rem;
   border-radius: 24px;
 }
 .preview-picker {
   position: relative;
+  min-width: 108px;
+  justify-content: space-between;
   background: var(--lg-ctrl-bg);
   border: 1px solid var(--lg-ctrl-border);
   box-shadow: var(--lg-ctrl-rim);
@@ -3824,7 +3829,12 @@ textarea {
   font-size: 16px;
   cursor: pointer;
 }
-.preview-picker:focus-within { outline: 2px solid currentColor; }
+/* Keep keyboard focus visible without a persistent ring after tapping. */
+.preview-picker:has(select:focus-visible:not([data-pointer])) {
+  outline: 2px solid #568ae4;
+  outline-offset: 2px;
+}
+.preview-picker:active { background: var(--lg-ctrl-hover); }
 .preview-picker i, .owned-finish i {
   flex: 0 0 9px;
   height: 9px;
