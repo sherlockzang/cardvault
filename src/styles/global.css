@@ -1795,6 +1795,7 @@ textarea {
 }
 
 .card-flip-scene.is-spotlight {
+  perspective: 3000px;
   width: min(310px, 82vw);
   margin: 0 auto;
   position: relative;
@@ -2955,7 +2956,7 @@ textarea {
 @keyframes cardDealIn {
   0% {
     opacity: 0;
-    transform: translateY(24px) scale(0.94);
+    transform: translateY(10px) scale(0.96);
   }
   100% {
     opacity: 1;
@@ -3049,6 +3050,8 @@ textarea {
 }
 
 .stack-shadow-card {
+  /* Pivot at the lowest corner so rotation never consumes the button gap. */
+  transform-origin: right bottom;
   position: absolute;
   width: min(310px, 82vw);
   aspect-ratio: 2.5 / 3.5;
@@ -3059,13 +3062,13 @@ textarea {
 }
 
 .stack-back-1 {
-  transform: translate(8px, 6px) rotate(1.8deg);
+  transform: translate(3px, 3px) rotate(0.65deg);
   opacity: 0.65;
   z-index: 2;
 }
 
 .stack-back-2 {
-  transform: translate(15px, 12px) rotate(3.4deg);
+  transform: translate(6px, 6px) rotate(1.3deg);
   opacity: 0.35;
   z-index: 1;
 }
@@ -4031,12 +4034,13 @@ textarea {
 
   .spotlight-stack-wrap {
     padding: 4px 10px;
+    margin-bottom: 12px;
   }
 
   .card-flip-scene.is-spotlight,
   .stack-shadow-card,
   .hit-shockwave-ring {
-    width: clamp(184px, min(74vw, calc((100dvh - 364px - env(safe-area-inset-top, 0px)) / 1.4)), 292px);
+    width: clamp(184px, min(74vw, calc((100dvh - 376px - env(safe-area-inset-top, 0px)) / 1.4)), 292px);
   }
 
   .spotlight-controls .btn-primary,
