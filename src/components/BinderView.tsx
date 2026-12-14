@@ -1,7 +1,8 @@
 import { usePageSlice } from './usePageSlice';
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, Search, Sparkles } from 'lucide-react';
-import type { CollectionDefinition } from '../config/collections';
+import { buildSearchIndex } from '../config/catalogLoader';
+import type { CollectionDefinition } from '../config/collectionMeta';
 import { formatSerial } from '../config/poolConfig';
 import { getBinderCardTotalCount } from '../engine/packEngine';
 import type {
@@ -10,12 +11,13 @@ import type {
   SeriesId,
   VariantId,
 } from '../types/game';
-import { TradingCard } from './TradingCard';
+import { ToppsCardFront } from './TradingCard';
 import { assetUrl } from '../utils/assetUrl';
 
 interface BinderViewProps {
   collection: CollectionDefinition;
   catalog: CardDefinition[];
+  searchIndex?: Map<number, string>;
   binder: Record<number, BinderCardEntry>;
   onInspectCard: (cardNo: number) => void;
 }
@@ -34,16 +36,23 @@ type SortMode = 'cardNo' | 'count_desc' | 'rarity_desc';
 export const BinderView: React.FC<BinderViewProps> = ({
   collection,
   catalog,
+  searchIndex,
   binder,
   onInspectCard,
 }) => {
   const { seriesList, seriesMap, variantMap, quickFilters, labels } = collection;
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [seriesFilter, setSeriesFilter] = useState<SeriesId | 'all'>('all');
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('all');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
   const [rookiesOnly, setRookiesOnly] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('cardNo');
+
+  const resolvedSearchIndex = useMemo(
+    () => searchIndex ?? buildSearchIndex(catalog),
+    [searchIndex, catalog]
+  );
 
   const getHighestOwnedVariant = (entry?: BinderCardEntry): VariantId => {
     if (!entry) return 'base';
@@ -76,25 +85,32 @@ export const BinderView: React.FC<BinderViewProps> = ({
     )[0];
   };
 
-  const uniqueOwnedCount = useMemo(
-    () => catalog.filter((c) => Boolean(binder[c.cardNo])).length,
-    [catalog, binder]
-  );
+  const uniqueOwnedCount = useMemo(() => {
+    let owned = 0;
+    for (const c of catalog) {
+      if (binder[c.cardNo]) owned += 1;
+    }
+    return owned;
+  }, [catalog, binder]);
 
   const seriesProgress = useMemo(() => {
-    return seriesList.map((s) => {
-      const cardsInSeries = catalog.filter((c) => c.series === s.id);
-      const ownedInSeries = cardsInSeries.filter((c) => Boolean(binder[c.cardNo]));
-      return {
-        ...s,
-        total: cardsInSeries.length,
-        owned: ownedInSeries.length,
-      };
-    });
+    const totals = new Map<SeriesId, number>();
+    const ownedCounts = new Map<SeriesId, number>();
+    for (const c of catalog) {
+      totals.set(c.series, (totals.get(c.series) ?? 0) + 1);
+      if (binder[c.cardNo]) {
+        ownedCounts.set(c.series, (ownedCounts.get(c.series) ?? 0) + 1);
+      }
+    }
+    return seriesList.map((s) => ({
+      ...s,
+      total: totals.get(s.id) ?? 0,
+      owned: ownedCounts.get(s.id) ?? 0,
+    }));
   }, [seriesList, catalog, binder]);
 
   const filteredCards = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     const list = catalog.filter((card) => {
       const entry = binder[card.cardNo];
       const isOwned = Boolean(entry);
@@ -132,22 +148,7 @@ export const BinderView: React.FC<BinderViewProps> = ({
       }
 
       if (q) {
-        const haystack = [
-          card.code,
-          String(card.cardNo),
-          card.title,
-          card.subtitle,
-          card.subject,
-          card.description,
-          ...(card.players ?? []),
-          card.matchMeta?.opponent ?? '',
-          card.matchMeta?.event ?? '',
-          card.matchMeta?.date ?? '',
-          card.legendMeta?.era ?? '',
-          card.trophyMeta?.competition ?? '',
-        ]
-          .join(' ')
-          .toLowerCase();
+        const haystack = resolvedSearchIndex.get(card.cardNo) ?? '';
         if (!haystack.includes(q)) return false;
       }
 
@@ -161,22 +162,24 @@ export const BinderView: React.FC<BinderViewProps> = ({
           getBinderCardTotalCount(binder[a.cardNo])
       );
     } else if (sortMode === 'rarity_desc') {
+      const rankMap = new Map<number, number>();
+      for (const c of list) {
+        const entry = binder[c.cardNo];
+        rankMap.set(
+          c.cardNo,
+          entry ? variantMap[getHighestOwnedVariant(entry)].rarityRank : 0
+        );
+      }
       list.sort((a, b) => {
-        const rA = binder[a.cardNo]
-          ? variantMap[getHighestOwnedVariant(binder[a.cardNo])].rarityRank
-          : 0;
-        const rB = binder[b.cardNo]
-          ? variantMap[getHighestOwnedVariant(binder[b.cardNo])].rarityRank
-          : 0;
-        if (rB !== rA) return rB - rA;
-        return a.cardNo - b.cardNo;
+        const diff = (rankMap.get(b.cardNo) ?? 0) - (rankMap.get(a.cardNo) ?? 0);
+        return diff !== 0 ? diff : a.cardNo - b.cardNo;
       });
     } else {
       list.sort((a, b) => a.cardNo - b.cardNo);
     }
 
     return list;
-  }, [catalog, binder, search, seriesFilter, ownershipFilter, rarityFilter, rookiesOnly, sortMode, variantMap]);
+  }, [catalog, binder, deferredSearch, resolvedSearchIndex, seriesFilter, ownershipFilter, rarityFilter, rookiesOnly, sortMode, variantMap]);
 
   const progressPct = catalog.length
     ? Math.round((uniqueOwnedCount / catalog.length) * 1000) / 10
@@ -434,6 +437,7 @@ export const BinderView: React.FC<BinderViewProps> = ({
                     src={assetUrl(card.photoPath)}
                     alt=""
                     loading="lazy"
+                    decoding="async"
                     className="binder-slot-ghost-img"
                     style={{ objectPosition: card.photoPosition || '50% 20%' }}
                   />
@@ -480,16 +484,21 @@ export const BinderView: React.FC<BinderViewProps> = ({
 
             return (
               <div key={card.cardNo} className={`binder-owned-wrap ${isLandscape ? 'is-landscape' : ''}`}>
-                <TradingCard
-                  collection={collection}
-                  card={card}
-                  variantId={highestVariant}
-                  serialNumber={bestSerial?.serialNumber}
-                  printRun={bestSerial?.printRun}
-                  revealed={true}
-                  onInspect={() => onInspectCard(card.cardNo)}
-                  compact
-                />
+                <div
+                  className={`binder-card-scene ${isLandscape ? 'is-landscape' : ''}`}
+                  data-series={card.series}
+                >
+                  <ToppsCardFront
+                    collection={collection}
+                    card={card}
+                    variantId={highestVariant}
+                    serialNumber={bestSerial?.serialNumber}
+                    printRun={bestSerial?.printRun}
+                    interactive
+                    compact
+                    onSelectCard={onInspectCard}
+                  />
+                </div>
                 <div className="binder-card-meta-bar">
                   <span
                     className="binder-meta-left variant-accent"

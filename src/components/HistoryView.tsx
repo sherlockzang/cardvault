@@ -1,7 +1,7 @@
 import { usePageSlice } from './usePageSlice';
 import React, { useMemo, useState } from 'react';
 import { CalendarClock, History, PackageCheck } from 'lucide-react';
-import type { CollectionDefinition } from '../config/collections';
+import type { CollectionDefinition } from '../config/collectionMeta';
 import { formatSerial } from '../config/poolConfig';
 import type { CardDefinition, PackHistoryRecord } from '../types/game';
 import { assetUrl } from '../utils/assetUrl';
@@ -79,7 +79,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
       ) : (
         page.rows.map((pack) => (
-          <div key={pack.id} className="panel-card">
+          <div key={pack.id} className="panel-card history-pack-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span className="tag-chip" style={{ color: 'var(--champ-gold)', borderColor: 'rgba(216,176,91,0.4)' }}>
@@ -129,6 +129,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   >
                     <img
                       loading="lazy"
+                      decoding="async"
                       src={assetUrl(def.photoPath)}
                       alt={def.title}
                       className={`history-mini-thumb ${def.orientation === 'landscape' ? 'is-landscape' : ''}`}

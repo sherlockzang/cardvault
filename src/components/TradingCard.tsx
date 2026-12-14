@@ -1,11 +1,11 @@
-import React from 'react';
-import type { CollectionDefinition } from '../config/collections';
+import React, { useCallback, useEffect, useRef } from 'react';
+import type { CollectionDefinition, CollectionMeta } from '../config/collectionMeta';
 import { formatSerial } from '../config/poolConfig';
 import type { CardDefinition, NumberedTier, VariantId } from '../types/game';
 import { assetUrl } from '../utils/assetUrl';
 
 interface ToppsCardFrontProps {
-  collection: CollectionDefinition;
+  collection: CollectionMeta | CollectionDefinition;
   card: CardDefinition;
   variantId: VariantId;
   serialNumber?: number;
@@ -13,11 +13,13 @@ interface ToppsCardFrontProps {
   isNewCardNo?: boolean;
   compact?: boolean;
   interactive?: boolean;
+  eager?: boolean;
   onClick?: () => void;
+  onSelectCard?: (cardNo: number) => void;
   titleHint?: string;
 }
 
-export const ToppsCardFront: React.FC<ToppsCardFrontProps> = ({
+export const ToppsCardFront: React.FC<ToppsCardFrontProps> = React.memo(({
   collection,
   card,
   variantId,
@@ -26,7 +28,9 @@ export const ToppsCardFront: React.FC<ToppsCardFrontProps> = ({
   isNewCardNo,
   compact = false,
   interactive = true,
+  eager = false,
   onClick,
+  onSelectCard,
   titleHint,
 }) => {
   const variant = collection.variantMap[variantId];
@@ -46,45 +50,100 @@ export const ToppsCardFront: React.FC<ToppsCardFrontProps> = ({
   const isLandscape = card.orientation === 'landscape';
   const isContain = card.photoFit === 'contain';
   const enableTilt = interactive && !compact;
+  const clickable = Boolean(onSelectCard || onClick);
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!enableTilt || e.pointerType !== 'mouse') return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const nx = (e.clientX - rect.left) / rect.width;
-    const ny = (e.clientY - rect.top) / rect.height;
-    const tiltY = (nx - 0.5) * 14;
-    const tiltX = (0.5 - ny) * 14;
-    const foilAngle = 105 + nx * 50;
-    e.currentTarget.style.setProperty('--tilt-x', `${tiltX.toFixed(2)}deg`);
-    e.currentTarget.style.setProperty('--tilt-y', `${tiltY.toFixed(2)}deg`);
-    e.currentTarget.style.setProperty('--glare-x', `${(nx * 100).toFixed(1)}%`);
-    e.currentTarget.style.setProperty('--glare-y', `${(ny * 100).toFixed(1)}%`);
-    e.currentTarget.style.setProperty('--foil-angle', `${foilAngle.toFixed(1)}deg`);
-  };
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const rectRef = useRef<DOMRect | null>(null);
+  const tiltRafRef = useRef<number | null>(null);
+  const pendingPointerRef = useRef<{ clientX: number; clientY: number } | null>(null);
 
-  const handlePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!enableTilt) return;
-    e.currentTarget.style.setProperty('--tilt-x', '0deg');
-    e.currentTarget.style.setProperty('--tilt-y', '0deg');
-    e.currentTarget.style.setProperty('--glare-x', '50%');
-    e.currentTarget.style.setProperty('--glare-y', '50%');
-    e.currentTarget.style.setProperty('--foil-angle', '118deg');
-  };
+  useEffect(() => {
+    return () => {
+      if (tiltRafRef.current !== null) {
+        window.cancelAnimationFrame(tiltRafRef.current);
+      }
+    };
+  }, []);
+
+  const handlePointerEnter = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!enableTilt || e.pointerType !== 'mouse') return;
+      rectRef.current = e.currentTarget.getBoundingClientRect();
+    },
+    [enableTilt]
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!enableTilt || e.pointerType !== 'mouse') return;
+      pendingPointerRef.current = { clientX: e.clientX, clientY: e.clientY };
+      if (tiltRafRef.current !== null) return;
+
+      tiltRafRef.current = window.requestAnimationFrame(() => {
+        tiltRafRef.current = null;
+        const el = cardRef.current;
+        const coords = pendingPointerRef.current;
+        if (!el || !coords) return;
+        const rect = rectRef.current ?? el.getBoundingClientRect();
+        rectRef.current = rect;
+        if (!rect.width || !rect.height) return;
+
+        const nx = (coords.clientX - rect.left) / rect.width;
+        const ny = (coords.clientY - rect.top) / rect.height;
+        const tiltY = (nx - 0.5) * 14;
+        const tiltX = (0.5 - ny) * 14;
+        const foilAngle = 105 + nx * 50;
+        el.style.setProperty('--tilt-x', `${tiltX.toFixed(2)}deg`);
+        el.style.setProperty('--tilt-y', `${tiltY.toFixed(2)}deg`);
+        el.style.setProperty('--glare-x', `${(nx * 100).toFixed(1)}%`);
+        el.style.setProperty('--glare-y', `${(ny * 100).toFixed(1)}%`);
+        el.style.setProperty('--foil-angle', `${foilAngle.toFixed(1)}deg`);
+      });
+    },
+    [enableTilt]
+  );
+
+  const handlePointerLeave = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      rectRef.current = null;
+      pendingPointerRef.current = null;
+      if (tiltRafRef.current !== null) {
+        window.cancelAnimationFrame(tiltRafRef.current);
+        tiltRafRef.current = null;
+      }
+      if (!enableTilt) return;
+      e.currentTarget.style.setProperty('--tilt-x', '0deg');
+      e.currentTarget.style.setProperty('--tilt-y', '0deg');
+      e.currentTarget.style.setProperty('--glare-x', '50%');
+      e.currentTarget.style.setProperty('--glare-y', '50%');
+      e.currentTarget.style.setProperty('--foil-angle', '118deg');
+    },
+    [enableTilt]
+  );
+
+  const triggerSelect = useCallback(() => {
+    if (onSelectCard) {
+      onSelectCard(card.cardNo);
+    } else if (onClick) {
+      onClick();
+    }
+  }, [onSelectCard, onClick, card.cardNo]);
 
   return (
     <div
+      ref={cardRef}
       className={`card-face card-front variant-${variantId} ${isHeritageGold ? 'is-heritage' : ''} ${isLandscape ? 'is-landscape' : ''} ${isContain ? 'is-photo-contain' : ''} ${compact ? 'is-compact' : ''} ${!interactive ? 'is-static' : ''} ${enableTilt ? 'has-tilt' : ''}`}
       data-series={card.series}
-      onClick={() => onClick && onClick()}
+      onClick={clickable ? triggerSelect : undefined}
+      onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick && interactive ? 0 : -1}
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable && interactive ? 0 : -1}
       onKeyDown={(e) => {
-        if (onClick && interactive && (e.key === 'Enter' || e.key === ' ')) {
+        if (clickable && interactive && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
-          onClick();
+          triggerSelect();
         }
       }}
       title={titleHint}
@@ -95,7 +154,9 @@ export const ToppsCardFront: React.FC<ToppsCardFrontProps> = ({
           <img
             src={assetUrl(card.photoPath)}
             alt={`${card.title} - ${card.subject}`}
-            loading="lazy"
+            loading={eager ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={eager ? 'high' : undefined}
             className="card-fullbleed-photo"
             style={{ objectPosition: card.photoPosition || '50% 20%' }}
           />
@@ -114,6 +175,7 @@ export const ToppsCardFront: React.FC<ToppsCardFrontProps> = ({
             <img
               src={assetUrl(collection.logoAsset)}
               alt={collection.logoAlt}
+              decoding="async"
               className="topps-front-logo"
             />
             {card.subsetTag && (
@@ -144,6 +206,7 @@ export const ToppsCardFront: React.FC<ToppsCardFrontProps> = ({
                   <img
                     src={assetUrl(card.signaturePath)}
                     alt={`${card.subject} autograph`}
+                    decoding="async"
                     className="sig-img"
                   />
                 </div>
@@ -173,6 +236,7 @@ export const ToppsCardFront: React.FC<ToppsCardFrontProps> = ({
               <img
                 src={assetUrl(collection.compactCrestAsset ?? collection.crestAsset)}
                 alt={collection.crestAlt}
+                decoding="async"
                 className="topps-bar-crest"
               />
             </div>
@@ -190,10 +254,10 @@ export const ToppsCardFront: React.FC<ToppsCardFrontProps> = ({
       </div>
     </div>
   );
-};
+});
 
 interface TradingCardProps {
-  collection: CollectionDefinition;
+  collection: CollectionMeta | CollectionDefinition;
   card: CardDefinition;
   variantId: VariantId;
   serialNumber?: number;
@@ -206,7 +270,7 @@ interface TradingCardProps {
   spotlight?: boolean;
 }
 
-export const TradingCard: React.FC<TradingCardProps> = ({
+export const TradingCard: React.FC<TradingCardProps> = React.memo(({
   collection,
   card,
   variantId,
@@ -220,7 +284,6 @@ export const TradingCard: React.FC<TradingCardProps> = ({
   spotlight = false,
 }) => {
   const series = collection.seriesMap[card.series];
-
   const isLandscape = card.orientation === 'landscape';
 
   return (
@@ -233,7 +296,10 @@ export const TradingCard: React.FC<TradingCardProps> = ({
         <button
           type="button"
           className="card-face card-back"
-          onClick={() => onFlip && onFlip()}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            if (onFlip) onFlip();
+          }}
           aria-label={`翻开 ${card.code}`}
         >
           <div className="topps-back-inner">
@@ -241,6 +307,7 @@ export const TradingCard: React.FC<TradingCardProps> = ({
               <img
                 src={assetUrl(collection.logoAsset)}
                 alt={collection.logoAlt}
+                decoding="async"
                 className="topps-back-logo"
               />
               <span className="topps-back-season">{collection.labels.brandSubSeason}</span>
@@ -255,6 +322,7 @@ export const TradingCard: React.FC<TradingCardProps> = ({
                 <img
                   src={assetUrl(collection.crestAsset)}
                   alt={collection.crestAlt}
+                  decoding="async"
                   className="topps-back-crest"
                 />
               </div>
@@ -278,9 +346,10 @@ export const TradingCard: React.FC<TradingCardProps> = ({
           isNewCardNo={isNewCardNo}
           compact={compact}
           interactive={revealed}
+          eager={spotlight}
           onClick={onInspect}
         />
       </div>
     </div>
   );
-};
+});

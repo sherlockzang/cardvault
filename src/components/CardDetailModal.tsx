@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Award,
   Calendar,
@@ -11,7 +11,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import type { CollectionDefinition } from '../config/collections';
+import type { CollectionDefinition } from '../config/collectionMeta';
 import {
   formatSerial,
   getCardNumberedVariants,
@@ -45,7 +45,50 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   onClose,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { panelRef.current?.scrollTo(0, 0); }, [card?.cardNo]);
+  const closeTimerRef = useRef<number | null>(null);
+  const prevCardNoRef = useRef<number | null>(card?.cardNo ?? null);
+  const [isClosing, setIsClosing] = useState(false);
+  const [navDir, setNavDir] = useState<'next' | 'prev' | null>(null);
+
+  useLayoutEffect(() => {
+    if (!card) {
+      prevCardNoRef.current = null;
+      setNavDir(null);
+      return;
+    }
+    if (prevCardNoRef.current !== null && prevCardNoRef.current !== card.cardNo) {
+      setNavDir(card.cardNo > prevCardNoRef.current ? 'next' : 'prev');
+    } else {
+      setNavDir(null);
+    }
+    prevCardNoRef.current = card.cardNo;
+    panelRef.current?.scrollTo(0, 0);
+  }, [card?.cardNo]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const requestClose = useCallback(() => {
+    if (isClosing) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      onClose();
+      return;
+    }
+    setIsClosing(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      onClose();
+    }, 180);
+  }, [isClosing, onClose]);
+
   const { seriesMap, variantMap, labels } = collection;
   const [previewVariant, setPreviewVariant] = useState<VariantId>('base');
   const [showCardBack, setShowCardBack] = useState(false);
@@ -78,7 +121,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLSelectElement) return;
       if (e.key === 'Escape') {
-        onClose();
+        requestClose();
       } else if (e.key === 'ArrowLeft' && onNavigateCard && card.cardNo > 1) {
         e.preventDefault();
         onNavigateCard(card.cardNo - 1);
@@ -89,7 +132,25 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [card, totalCards, onNavigateCard, onClose]);
+  }, [card, totalCards, onNavigateCard, requestClose]);
+
+  useEffect(() => {
+    if (!card) return;
+    const neighbors = [card.cardNo - 1, card.cardNo + 1];
+    const imgs: HTMLImageElement[] = [];
+    for (const no of neighbors) {
+      const neighbor = collection.catalogMap.get(no);
+      if (!neighbor) continue;
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = assetUrl(neighbor.photoPath);
+      img.decode?.().catch(() => {});
+      imgs.push(img);
+    }
+    return () => {
+      imgs.length = 0;
+    };
+  }, [card, collection.catalogMap]);
 
   if (!card) return null;
 
@@ -140,15 +201,18 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
   return (
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop ${isClosing ? 'is-closing' : ''}`}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
       role="dialog"
       aria-modal="true"
       aria-label={`${card.code} ${card.title} 详情`}
     >
-      <div ref={panelRef} className={`modal-panel ${isLandscape ? 'is-landscape' : ''}`}>
+      <div
+        ref={panelRef}
+        className={`modal-panel ${isLandscape ? 'is-landscape' : ''} ${isClosing ? 'is-closing' : ''}`}
+      >
         <div className="detail-navigation">
           <span className="detail-position">{card.code} / {totalCards}</span>
           {onNavigateCard && (
@@ -178,14 +242,18 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           <button
             type="button"
             className="icon-btn"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="关闭卡片详情"
           >
             <X size={18} />
           </button>
         </div>
         <div className="modal-left">
-          <div className={`modal-flip-scene modal-card-preview-box ${isLandscape ? 'is-landscape' : ''}`}>
+          <div
+            key={`scene-${card.code}`}
+            className={`modal-card-slot modal-card-transition ${navDir ? `slide-${navDir}` : ''}`}
+          >
+            <div className={`modal-flip-scene modal-card-preview-box ${isLandscape ? 'is-landscape' : ''}`}>
             <div className={`modal-flip-inner ${showCardBack ? 'is-flipped' : ''}`}>
               <div className="modal-flip-face modal-flip-face-front">
                 <ToppsCardFront
@@ -195,6 +263,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   serialNumber={previewSerial}
                   printRun={previewPrintRun}
                   interactive={!showCardBack}
+                  eager
                   onClick={() => setShowCardBack(true)}
                   titleHint="点击翻转查看 Topps 实体卡背"
                 />
@@ -223,6 +292,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   <img
                     src={assetUrl(collection.crestAsset)}
                     alt={collection.crestAlt}
+                    decoding="async"
                     className={`ed-back-crest${
                       collection.crestShape === 'wide' ? ' is-wide-logo' : ''
                     }`}
@@ -300,6 +370,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     src={assetUrl(collection.crestAsset)}
                     alt=""
                     aria-hidden="true"
+                    decoding="async"
                     className={`ed-back-watermark${
                       collection.crestShape === 'wide' ? ' is-wide-logo' : ''
                     }`}
@@ -346,6 +417,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   <img
                     src={assetUrl(collection.logoAsset)}
                     alt={collection.logoAlt}
+                    decoding="async"
                     className="ed-back-foot-logo"
                   />
                   <span>{labels.cardBackFootCopyright}</span>
@@ -353,6 +425,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
               </div>
               </div>
             </div>
+          </div>
           </div>
 
           <div className="preview-tools">
@@ -377,12 +450,17 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
               <RotateCw size={15} />{showCardBack ? '看正面' : '看卡背'}
             </button>
           </div>
-          {current && current.remaining !== null && (
-            <small>{matchingNumbered ? '收藏编号' : '示例编号'} · 剩余 {current.remaining}/{pvCfg.printRun}</small>
-          )}
+          <small className="detail-serial-hint">
+            {current && current.remaining !== null
+              ? `${matchingNumbered ? '收藏编号' : '示例编号'} · 剩余 ${current.remaining}/${pvCfg.printRun}`
+              : '\u00A0'}
+          </small>
         </div>
 
-        <div className="modal-right" key={card.code}>
+        <div
+          className={`modal-right modal-card-transition ${navDir ? `slide-${navDir}` : ''}`}
+          key={card.code}
+        >
           <div className="detail-eyebrow">
             <strong className="detail-code">{card.code} / {totalCards}</strong>
             {series.name}

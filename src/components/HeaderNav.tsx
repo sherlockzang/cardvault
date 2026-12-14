@@ -11,7 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { CollectionDefinition } from '../config/collections';
+import type { CollectionMeta } from '../config/collectionMeta';
 import type { ThemeMode } from '../types/game';
 import { assetUrl } from '../utils/assetUrl';
 
@@ -20,10 +20,12 @@ export type ActiveTab = 'break' | 'binder' | 'history' | 'config';
 const TAB_ORDER: ActiveTab[] = ['break', 'binder', 'history', 'config'];
 
 interface HeaderNavProps {
-  collection: CollectionDefinition;
+  collection: CollectionMeta;
   activeTab: ActiveTab;
   onTabChange: (tab: ActiveTab) => void;
+  onPrefetchTab?: (tab: ActiveTab) => void;
   onOpenSwitcher: () => void;
+  onPrefetchSwitcher?: () => void;
   uniqueOwned: number;
   totalCatalog: number;
   currentBoxNumber: number;
@@ -34,11 +36,13 @@ interface HeaderNavProps {
   onToggleTheme: () => void;
 }
 
-export const HeaderNav: React.FC<HeaderNavProps> = ({
+export const HeaderNav: React.FC<HeaderNavProps> = React.memo(({
   collection,
   activeTab,
   onTabChange,
+  onPrefetchTab,
   onOpenSwitcher,
+  onPrefetchSwitcher,
   uniqueOwned,
   totalCatalog,
   currentBoxNumber,
@@ -316,6 +320,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           type="button"
           className="brand-block brand-switcher-btn"
           onClick={onOpenSwitcher}
+          onPointerEnter={onPrefetchSwitcher}
+          onFocus={onPrefetchSwitcher}
           aria-label="切换卡盒系列"
           title="点击切换其他球队或赛季卡盒"
         >
@@ -388,6 +394,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             className={`nav-tab ${highlightedTab === 'break' ? 'active' : ''}`}
             title="拆盒台"
             aria-label={isMinimized && activeTab === 'break' ? '展开底部导航栏' : '拆盒台'}
+            onPointerEnter={() => onPrefetchTab?.('break')}
+            onFocus={() => onPrefetchTab?.('break')}
             onClick={(e) => handleTabClick('break', e)}
           >
             <PackageOpen size={20} />
@@ -405,6 +413,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             className={`nav-tab ${highlightedTab === 'binder' ? 'active' : ''}`}
             title="卡册图鉴"
             aria-label={isMinimized && activeTab === 'binder' ? '展开底部导航栏' : '卡册图鉴'}
+            onPointerEnter={() => onPrefetchTab?.('binder')}
+            onFocus={() => onPrefetchTab?.('binder')}
             onClick={(e) => handleTabClick('binder', e)}
           >
             <BookOpen size={20} />
@@ -422,6 +432,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             className={`nav-tab ${highlightedTab === 'history' ? 'active' : ''}`}
             title="拆包记录"
             aria-label={isMinimized && activeTab === 'history' ? '展开底部导航栏' : '拆包记录'}
+            onPointerEnter={() => onPrefetchTab?.('history')}
+            onFocus={() => onPrefetchTab?.('history')}
             onClick={(e) => handleTabClick('history', e)}
           >
             <History size={20} />
@@ -436,6 +448,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             className={`nav-tab ${highlightedTab === 'config' ? 'active' : ''}`}
             title="卡池存档"
             aria-label={isMinimized && activeTab === 'config' ? '展开底部导航栏' : '卡池存档'}
+            onPointerEnter={() => onPrefetchTab?.('config')}
+            onFocus={() => onPrefetchTab?.('config')}
             onClick={(e) => handleTabClick('config', e)}
           >
             <SlidersHorizontal size={20} />
@@ -472,4 +486,4 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       </div>
     </header>
   );
-};
+});

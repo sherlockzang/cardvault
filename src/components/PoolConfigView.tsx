@@ -6,7 +6,7 @@ import {
   SlidersHorizontal,
   Upload,
 } from 'lucide-react';
-import type { CollectionDefinition } from '../config/collections';
+import type { CollectionDefinition } from '../config/collectionMeta';
 import {
   getEffectivePoolConfig,
   getTotalNumberedCapacityByVariant,

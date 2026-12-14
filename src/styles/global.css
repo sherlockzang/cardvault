@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap');
-
 :root {
   --bg-obsidian: #07080c;
   --bg-surface: #11131c;
@@ -288,6 +286,51 @@ textarea {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+@media (min-width: 961px) {
+  .header-inner {
+    flex-wrap: nowrap;
+  }
+
+  .brand-block,
+  .brand-titles {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1380px) {
+  .header-inner {
+    padding: 10px 16px;
+    gap: 10px;
+  }
+
+  .brand-block {
+    gap: 10px;
+  }
+
+  .club-crest-img {
+    width: 38px;
+    height: 38px;
+  }
+
+  .brand-titles h1 {
+    font-size: 0.98rem;
+  }
+
+  .nav-tabs {
+    gap: 4px;
+  }
+
+  .nav-tab {
+    padding: 7px 11px;
+    gap: 6px;
+    font-size: 0.82rem;
+  }
+
+  .header-actions .stat-chip {
+    display: none;
+  }
 }
 
 .brand-block,
@@ -732,7 +775,7 @@ textarea {
   }
 
   .main-container {
-    padding: 4px 10px max(76px, calc(52px + env(safe-area-inset-bottom, 0px)));
+    padding: 4px 10px max(92px, calc(68px + env(safe-area-inset-bottom, 0px)));
   }
 }
 
@@ -851,6 +894,17 @@ textarea {
 .btn-secondary:hover:not(:disabled) {
   background: var(--lg-ctrl-hover);
   border-color: var(--border-strong);
+}
+
+:root[data-theme='light'] .btn-secondary {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme='light'] .btn-secondary:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.28);
 }
 
 /* Box Stage & Packs */
@@ -1074,7 +1128,7 @@ textarea {
   height: 100%;
   background: linear-gradient(90deg, var(--fcb-red), var(--champ-gold));
   border-radius: 999px;
-  transition: width 0.3s ease;
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pack-tray-section {
@@ -1163,6 +1217,10 @@ textarea {
 
   .foil-pack:not(.opened):hover::before {
     transform: translateX(125%);
+  }
+
+  .foil-pack:not(.opened):active {
+    transform: translateY(-2px) scale(0.97);
   }
 }
 
@@ -1351,12 +1409,14 @@ textarea {
   display: grid;
   place-items: center;
   cursor: pointer;
-  animation: ripOverlayIn 0.2s ease-out both;
+  animation: ripOverlayLifecycle 0.84s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes ripOverlayIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@keyframes ripOverlayLifecycle {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .pack-rip-stage {
@@ -1571,8 +1631,10 @@ textarea {
 
 .rip-sub-hint {
   margin: 0;
+  min-height: 1.5em;
   font-size: 0.85rem;
   color: var(--text-secondary);
+  transition: opacity 0.2s ease;
 }
 
 .rip-cards-row {
@@ -1808,7 +1870,7 @@ textarea {
   height: 100%;
   -webkit-transform-style: preserve-3d;
   transform-style: preserve-3d;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card-flip-inner.is-flipped {
@@ -2009,6 +2071,29 @@ textarea {
   }
 }
 
+/* Flat Binder Card Wrapper (avoids 3D preserve-3d layer bloat across large binder grids) */
+.binder-card-scene {
+  position: relative;
+  aspect-ratio: 2.5 / 3.5;
+  width: 100%;
+}
+
+.binder-card-scene.is-landscape {
+  aspect-ratio: 3.5 / 2.5;
+}
+
+.binder-card-scene > .card-front {
+  transform: none;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .binder-card-scene > .card-front:hover {
+    transform: translateY(-3px);
+  }
+}
+
 .card-inner-frame {
   position: relative;
   flex: 1;
@@ -2145,6 +2230,7 @@ textarea {
   pointer-events: none;
   border-radius: inherit;
   overflow: hidden;
+  contain: strict;
 }
 
 .foil-silver_prism {
@@ -2322,6 +2408,17 @@ textarea {
   }
   100% {
     background-position: 0% 0%;
+  }
+}
+
+/* Pause continuous foil shimmer on compact binder cards until hovered to eliminate idle repaints */
+.card-front.is-compact .foil-overlay {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-front.is-compact:hover .foil-overlay {
+    animation-play-state: running;
   }
 }
 
@@ -2911,6 +3008,13 @@ textarea {
   padding: 6px 0 4px;
 }
 
+.spotlight-hit-slot {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .spotlight-hit-banner {
   display: inline-flex;
   align-items: center;
@@ -2923,6 +3027,9 @@ textarea {
   font-weight: 800;
   letter-spacing: 0.08em;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.spotlight-hit-banner.is-fresh-hit {
   animation: hitBurst 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -2942,25 +3049,75 @@ textarea {
   display: flex;
   justify-content: center;
   align-items: center;
+  min-height: 446px;
   padding: 8px 16px;
   border-radius: 20px;
   transition: filter 0.3s ease;
 }
 
+.spotlight-stack-wrap.is-just-flipped .card-flip-scene.is-spotlight {
+  animation: cardFlipArc 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cardFlipArc {
+  0% {
+    transform: scale(1) translateY(0);
+  }
+  38% {
+    transform: scale(1.045) translateY(-6px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
 .spotlight-card-deal {
   position: relative;
   z-index: 3;
+}
+
+.spotlight-card-deal.deal-initial {
   animation: cardDealIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.spotlight-card-deal.deal-next {
+  animation: cardDealNext 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.spotlight-card-deal.deal-prev {
+  animation: cardDealPrev 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes cardDealIn {
   0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.96);
+    transform: translateY(14px) scale(0.95);
   }
   100% {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardDealNext {
+  0% {
+    opacity: 0;
+    transform: translateX(30px) rotate(1.4deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes cardDealPrev {
+  0% {
+    opacity: 0;
+    transform: translateX(-30px) rotate(-1.4deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg) scale(1);
   }
 }
 
@@ -2976,6 +3133,11 @@ textarea {
   animation: hitShockwave 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.hit-shockwave-ring.is-secondary {
+  border-width: 1.5px;
+  animation: hitShockwaveSecondary 0.84s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+
 @keyframes hitShockwave {
   0% {
     opacity: 0.92;
@@ -2984,6 +3146,17 @@ textarea {
   100% {
     opacity: 0;
     transform: scale(1.26);
+  }
+}
+
+@keyframes hitShockwaveSecondary {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
   }
 }
 
@@ -3081,6 +3254,26 @@ textarea {
   flex-wrap: wrap;
 }
 
+.spotlight-controls-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  animation: controlsFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes controlsFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .spotlight-strip {
   display: flex;
   justify-content: center;
@@ -3097,7 +3290,29 @@ textarea {
   overflow: hidden;
   position: relative;
   padding: 0;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition:
+    transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+    border-color 0.18s ease,
+    box-shadow 0.2s ease;
+}
+
+.spotlight-thumb-slot:active {
+  transform: scale(0.94);
+}
+
+.spotlight-thumb-slot.is-revealed img {
+  animation: thumbRevealPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes thumbRevealPop {
+  from {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .spotlight-thumb-slot.is-current {
@@ -3584,6 +3799,8 @@ textarea {
   position: relative;
   overflow: hidden;
   align-self: start;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
 }
 
 .binder-slot-unowned::after {
@@ -3657,6 +3874,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  contain: layout style;
 }
 
 .binder-card-meta-bar {
@@ -3728,6 +3946,12 @@ textarea {
   display: grid;
   place-items: center;
   padding: 20px;
+  animation: modalBackdropIn 0.2s ease-out both;
+}
+
+.modal-backdrop.is-closing {
+  pointer-events: none;
+  animation: modalBackdropOut 0.18s ease-in both;
 }
 
 .modal-panel {
@@ -3743,6 +3967,83 @@ textarea {
   box-shadow: var(--lg-ctrl-rim), 0 28px 80px rgba(0, 0, 0, 0.45);
   display: grid;
   grid-template-columns: 360px 1fr;
+  animation: modalPanelIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-panel.is-closing {
+  animation: modalPanelOut 0.18s ease-in both;
+}
+
+@keyframes modalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalBackdropOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes modalPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalPanelOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+.modal-card-slot {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.modal-card-transition.slide-next {
+  animation: detailSlideNext 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-card-transition.slide-prev {
+  animation: detailSlidePrev 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes detailSlideNext {
+  from {
+    opacity: 0.25;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes detailSlidePrev {
+  from {
+    opacity: 0.25;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.detail-serial-hint {
+  min-height: 1.4em;
 }
 
 @media (max-width: 820px) {
@@ -3786,8 +4087,22 @@ textarea {
   border: solid currentColor;
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .detail-folds details[open] summary::after { transform: translateY(4px) rotate(225deg); }
+.detail-folds details[open] > :not(summary) {
+  animation: detailsContentIn 0.22s ease-out both;
+}
+@keyframes detailsContentIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 @media (max-width: 820px) {
   .modal-right .detail-eyebrow { min-height: 0; margin-bottom: -8px; }
   .modal-right .detail-intro h2 { font-size: 1.23rem; }
@@ -3987,7 +4302,7 @@ textarea {
 /* Mobile Layout Spacing & Grid Overrides */
 @media (max-width: 640px) {
   .main-container {
-    padding: 4px 10px max(76px, calc(52px + env(safe-area-inset-bottom, 0px)));
+    padding: 4px 10px max(92px, calc(68px + env(safe-area-inset-bottom, 0px)));
   }
 
   .box-panel,
@@ -4047,9 +4362,13 @@ textarea {
   }
 
   .rip-header-brand-prefix,
-  .rip-header-substage,
-  .rip-sub-hint.is-unrevealed {
+  .rip-header-substage {
     display: none;
+  }
+
+  .rip-sub-hint.is-unrevealed {
+    visibility: hidden;
+    opacity: 0;
   }
 
   .rip-header-kicker {
@@ -4079,7 +4398,12 @@ textarea {
     padding: 2px 0 0;
   }
 
+  .spotlight-hit-slot {
+    min-height: 28px;
+  }
+
   .spotlight-stack-wrap {
+    min-height: calc(clamp(184px, min(74vw, calc((100dvh - 388px - env(safe-area-inset-top, 0px)) / 1.4)), 292px) * 1.4 + 8px);
     padding: 4px 10px;
     margin-bottom: 12px;
   }
@@ -4087,7 +4411,7 @@ textarea {
   .card-flip-scene.is-spotlight,
   .stack-shadow-card,
   .hit-shockwave-ring {
-    width: clamp(184px, min(74vw, calc((100dvh - 376px - env(safe-area-inset-top, 0px)) / 1.4)), 292px);
+    width: clamp(184px, min(74vw, calc((100dvh - 388px - env(safe-area-inset-top, 0px)) / 1.4)), 292px);
   }
 
   .spotlight-controls .btn-primary,
@@ -4300,6 +4624,33 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  animation: modalSheetIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.switcher-panel.is-closing {
+  animation: modalSheetOut 0.18s ease-in both;
+}
+
+@keyframes modalSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalSheetOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
 }
 
 .switcher-header {
@@ -5827,7 +6178,6 @@ textarea {
 /* Landscape Binder Grid — strict even column counts so span-2 landscape cards tile cleanly */
 .binder-grid.has-landscape {
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-flow: dense;
   align-items: start;
 }
 
@@ -5909,6 +6259,7 @@ textarea {
   .spotlight-hit-banner,
   .card-reveal-sheen,
   .spotlight-card-deal,
+  .spotlight-stack-wrap.is-just-flipped .card-flip-scene.is-spotlight,
   .hit-shockwave-ring,
   .hit-confetti-shard,
   .rip-review-item,
@@ -5919,7 +6270,15 @@ textarea {
   .rip-laser-seam,
   .rip-foil-body,
   .lg-active-droplet,
-  .lg-droplet-glint {
+  .lg-droplet-glint,
+  .modal-backdrop,
+  .modal-panel,
+  .switcher-panel,
+  .modal-card-transition,
+  .detail-folds details[open] > :not(summary),
+  .tab-view-stage,
+  .spotlight-controls-group,
+  .spotlight-thumb-slot.is-revealed img {
     animation: none !important;
   }
 
@@ -5932,7 +6291,9 @@ textarea {
   .brand-block,
   .header-actions,
   .nav-tabs,
-  .nav-tab {
+  .nav-tab,
+  .detail-folds summary::after,
+  .rip-sub-hint {
     transition: none !important;
   }
 
@@ -6053,8 +6414,84 @@ textarea {
 
 /* The floating dock also stays on screen in landscape phone layouts. */
 @media (max-width: 960px) {
-  html { scroll-padding-bottom: max(76px, calc(52px + env(safe-area-inset-bottom, 0px))); }
-  .main-container { padding-bottom: max(76px, calc(52px + env(safe-area-inset-bottom, 0px))); }
+  html { scroll-padding-bottom: max(92px, calc(68px + env(safe-area-inset-bottom, 0px))); }
+  .main-container { padding-bottom: max(92px, calc(68px + env(safe-area-inset-bottom, 0px))); }
+}
+
+/* Fit the entire desktop Spotlight Stage + controls + #1-#5 strip cleanly above the fold at <= 860px height. */
+@media (min-width: 641px) and (max-height: 860px) {
+  .main-container {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .rip-stage {
+    padding: 12px 18px;
+  }
+
+  .rip-header {
+    margin-bottom: 4px;
+  }
+
+  .spotlight-stage {
+    gap: 8px;
+    padding: 2px 0;
+  }
+
+  .spotlight-hit-slot {
+    min-height: 26px;
+  }
+
+  .spotlight-stack-wrap {
+    min-height: 356px;
+    padding: 2px 16px;
+  }
+
+  .card-flip-scene.is-spotlight,
+  .stack-shadow-card,
+  .hit-shockwave-ring {
+    width: min(250px, 76vw);
+  }
+
+  .card-flip-scene.is-spotlight.is-landscape,
+  .stack-shadow-card.is-landscape,
+  .hit-shockwave-ring.is-landscape {
+    width: min(380px, 88vw);
+  }
+
+  .spotlight-thumb-slot {
+    height: 72px;
+  }
+}
+
+.tab-view-stage {
+  animation: tabViewIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tabViewIn {
+  from {
+    opacity: 0.35;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+html.is-theme-transitioning,
+html.is-theme-transitioning body,
+html.is-theme-transitioning .top-header,
+html.is-theme-transitioning .header-glass-surface,
+html.is-theme-transitioning .panel-card,
+html.is-theme-transitioning .box-panel,
+html.is-theme-transitioning .binder-progress-panel,
+html.is-theme-transitioning .modal-panel,
+html.is-theme-transitioning .switcher-panel,
+html.is-theme-transitioning .nav-tabs,
+html.is-theme-transitioning .btn-secondary,
+html.is-theme-transitioning .icon-btn {
+  transition: background-color 0.26s ease, color 0.26s ease, border-color 0.26s ease, box-shadow 0.26s ease !important;
 }
 @media (max-width: 640px) {
   .binder-progress-panel .series-stat-card { padding: 10px; }
@@ -6077,3 +6514,17 @@ textarea {
   .nav-tabs .lg-active-droplet.is-scrubbing { scale: 1 1.06; }
 }
 .page-more { display: flex; margin: 16px auto; }
+
+.history-pack-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+
+.view-loading-shell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}

@@ -15,8 +15,8 @@ export function useLens(host: { current: HTMLElement | null }, left: number, wid
         !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       el.style.transition = moving ? 'transform 240ms cubic-bezier(.22,.8,.25,1)' : 'none';
       el.style.transformOrigin = 'left center';
-      el.style.width = '150px';
-      el.style.transform = `translate3d(${left}px,0,0) scaleX(${width / 150})`;
+      el.style.width = '116px';
+      el.style.transform = `translate3d(${left}px,0,0) scaleX(${width / 116})`;
       if (moving && previous.x !== left) {
         const direction = Math.sign(left - previous.x);
         const glint = el.querySelector<HTMLElement>('.lg-droplet-glint');

@@ -1,7 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Layers, Sparkles, X } from 'lucide-react';
-import { COLLECTIONS } from '../config/collections';
-import { getCollectionProgressSummary } from '../engine/storage';
+import { prefetchCollectionCatalog } from '../config/catalogLoader';
+import { COLLECTION_METAS } from '../config/collectionMeta';
+import {
+  getCollectionProgressSummary,
+  type CollectionProgressSummary,
+} from '../engine/storage';
 import type { CollectionId } from '../types/game';
 import { assetUrl } from '../utils/assetUrl';
 
@@ -24,30 +28,73 @@ export const CollectionSwitcherModal: React.FC<CollectionSwitcherModalProps> = (
   onSelectCollection,
   onClose,
 }) => {
+  const [isClosing, setIsClosing] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const requestClose = useCallback(
+    (after?: () => void) => {
+      if (isClosing) return;
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        onClose();
+        after?.();
+        return;
+      }
+      setIsClosing(true);
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        onClose();
+        after?.();
+      }, 180);
+    },
+    [isClosing, onClose]
+  );
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        requestClose();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  }, [isOpen, requestClose]);
+
+  const inactiveSummaries = useMemo(() => {
+    if (!isOpen) return {} as Record<CollectionId, CollectionProgressSummary>;
+    const map = {} as Record<CollectionId, CollectionProgressSummary>;
+    for (const col of COLLECTION_METAS) {
+      if (col.id !== activeCollectionId) {
+        map[col.id] = getCollectionProgressSummary(col.id);
+      }
+    }
+    return map;
+  }, [isOpen, activeCollectionId]);
 
   if (!isOpen) return null;
 
   return (
     <div
-      className="modal-backdrop switcher-backdrop"
+      className={`modal-backdrop switcher-backdrop ${isClosing ? 'is-closing' : ''}`}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
       role="dialog"
       aria-modal="true"
       aria-label="切换收藏卡盒系列"
     >
-      <div className="switcher-panel">
+      <div className={`switcher-panel ${isClosing ? 'is-closing' : ''}`}>
         <div className="switcher-header">
           <div>
             <div className="switcher-kicker">TOPPS HOBBY VAULT · MULTI-COLLECTION</div>
@@ -59,7 +106,7 @@ export const CollectionSwitcherModal: React.FC<CollectionSwitcherModalProps> = (
           <button
             type="button"
             className="icon-btn"
-            onClick={onClose}
+            onClick={() => requestClose()}
             aria-label="关闭切换窗口"
           >
             <X size={18} />
@@ -67,7 +114,7 @@ export const CollectionSwitcherModal: React.FC<CollectionSwitcherModalProps> = (
         </div>
 
         <div className="switcher-grid">
-          {COLLECTIONS.map((col) => {
+          {COLLECTION_METAS.map((col) => {
             const isActive = col.id === activeCollectionId;
             const summary = isActive
               ? {
@@ -75,8 +122,8 @@ export const CollectionSwitcherModal: React.FC<CollectionSwitcherModalProps> = (
                   boxNumber: activeBoxNumber,
                   totalPacksOpened: activeTotalPacksOpened,
                 }
-              : getCollectionProgressSummary(col.id);
-            const total = col.catalog.length;
+              : inactiveSummaries[col.id] ?? getCollectionProgressSummary(col.id);
+            const total = col.totalCards;
             const pct = total > 0 ? Math.round((summary.uniqueOwned / total) * 1000) / 10 : 0;
 
             return (
@@ -86,9 +133,11 @@ export const CollectionSwitcherModal: React.FC<CollectionSwitcherModalProps> = (
                 className={`switcher-box-card ${isActive ? 'is-active' : ''}`}
                 data-collection-preview={col.id}
                 style={{ ['--col-accent' as string]: col.accentColor }}
+                onPointerEnter={() => prefetchCollectionCatalog(col.id)}
+                onFocus={() => prefetchCollectionCatalog(col.id)}
                 onClick={() => {
-                  onSelectCollection(col.id);
-                  onClose();
+                  prefetchCollectionCatalog(col.id);
+                  requestClose(() => onSelectCollection(col.id));
                 }}
               >
                 <div className="switcher-box-top">
@@ -109,12 +158,14 @@ export const CollectionSwitcherModal: React.FC<CollectionSwitcherModalProps> = (
                       src={assetUrl(col.crestAsset)}
                       alt={col.crestAlt}
                       data-logo-id={col.id}
+                      decoding="async"
                       className={`switcher-crest${col.crestShape === 'wide' ? ' is-wide-logo' : ''}`}
                     />
                     <span className="switcher-logo-sep" aria-hidden="true" />
                     <img
                       src={assetUrl(col.logoAsset)}
                       alt={col.logoAlt}
+                      decoding="async"
                       className="switcher-topps-logo"
                     />
                   </div>

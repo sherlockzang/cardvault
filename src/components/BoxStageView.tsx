@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -9,7 +9,7 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import type { CollectionDefinition } from '../config/collections';
+import type { CollectionDefinition } from '../config/collectionMeta';
 import {
   formatSerial,
   getEffectivePoolConfig,
@@ -59,23 +59,47 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
   const { seriesMap, variantMap, labels } = collection;
   const containerCode = labels.containerCode ?? 'BOX';
   const containerUnit = labels.containerUnit ?? '盒';
-  const config = getEffectivePoolConfig(save.poolOverrides, collection.defaultPoolConfig);
+  const config = useMemo(
+    () => getEffectivePoolConfig(save.poolOverrides, collection.defaultPoolConfig),
+    [save.poolOverrides, collection.defaultPoolConfig]
+  );
   const packsPerBox = config.packsPerBox;
-  const openedSet = new Set(save.currentBox.openedPackNumbers);
+  const openedSet = useMemo(
+    () => new Set(save.currentBox.openedPackNumbers),
+    [save.currentBox.openedPackNumbers]
+  );
   const remainingPacks = packsPerBox - openedSet.size;
-  const nextPackNumber = Array.from({ length: packsPerBox }, (_, i) => i + 1).find(
-    (p) => !openedSet.has(p)
+  const nextPackNumber = useMemo(
+    () =>
+      Array.from({ length: packsPerBox }, (_, i) => i + 1).find(
+        (p) => !openedSet.has(p)
+      ),
+    [packsPerBox, openedSet]
   );
 
   const boxFinished = isCurrentBoxFinished(save, packsPerBox);
-  const boxHistory = save.history.filter(
-    (h) => h.boxNumber === save.currentBox.boxNumber
+  const boxHistory = useMemo(
+    () => save.history.filter((h) => h.boxNumber === save.currentBox.boxNumber),
+    [save.history, save.currentBox.boxNumber]
   );
 
   // Sequential one-by-one spotlight index (0..4), or 5 = full 5-card pack review
   const [spotlightIndex, setSpotlightIndex] = useState<number>(0);
+  const [dealDir, setDealDir] = useState<'initial' | 'next' | 'prev'>('initial');
+  const [settledIds, setSettledIds] = useState<Set<string>>(() => new Set());
+  const [justFlippedId, setJustFlippedId] = useState<string | null>(null);
+  const [celebratingId, setCelebratingId] = useState<string | null>(null);
+  const prevRevealedMapRef = useRef<Map<string, boolean>>(new Map());
+  const revealTimersRef = useRef<number[]>([]);
   const [rippingPackNo, setRippingPackNo] = useState<number | null>(null);
   const ripTimerRef = useRef<number | null>(null);
+
+  const clearRevealTimers = useCallback(() => {
+    for (const id of revealTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    revealTimersRef.current = [];
+  }, []);
 
   const finishPackRip = useCallback(
     (packNo: number) => {
@@ -113,22 +137,134 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
       if (ripTimerRef.current !== null) {
         window.clearTimeout(ripTimerRef.current);
       }
+      clearRevealTimers();
     };
-  }, []);
+  }, [clearRevealTimers]);
 
-  // Sync spotlight on initial load / reload / new pack opened
+  // Sync spotlight and initial settled state on load / reload / new pack opened
   const activePackKey = save.activePack
     ? `${save.activePack.boxNumber}-${save.activePack.packNumber}`
     : null;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    clearRevealTimers();
+    setDealDir('initial');
+    setJustFlippedId(null);
+    setCelebratingId(null);
     if (!save.activePack) {
+      prevRevealedMapRef.current = new Map();
+      setSettledIds(new Set());
       setSpotlightIndex(0);
       return;
     }
+    const initMap = new Map<string, boolean>();
+    const initialSettled = new Set<string>();
+    for (const c of save.activePack.cards) {
+      initMap.set(c.instanceId, c.revealed);
+      if (c.revealed) {
+        initialSettled.add(c.instanceId);
+      }
+    }
+    prevRevealedMapRef.current = initMap;
+    setSettledIds(initialSettled);
     const firstUnrevealed = save.activePack.cards.findIndex((c) => !c.revealed);
     setSpotlightIndex(firstUnrevealed === -1 ? save.activePack.cards.length : firstUnrevealed);
-  }, [activePackKey]);
+  }, [activePackKey, clearRevealTimers]);
+
+  // Detect false -> true card flips and synchronize reveal effects past 90deg flip midpoint
+  useEffect(() => {
+    const activePack = save.activePack;
+    if (!activePack) return;
+    const prevMap = prevRevealedMapRef.current;
+    const newlyRevealed = activePack.cards.filter(
+      (c) => c.revealed && prevMap.get(c.instanceId) === false
+    );
+    const nextMap = new Map<string, boolean>();
+    for (const c of activePack.cards) {
+      nextMap.set(c.instanceId, c.revealed);
+    }
+    prevRevealedMapRef.current = nextMap;
+
+    if (newlyRevealed.length === 0) return;
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (newlyRevealed.length > 1 || reducedMotion) {
+      setSettledIds((prev) => {
+        const next = new Set(prev);
+        for (const c of newlyRevealed) next.add(c.instanceId);
+        return next;
+      });
+      if (newlyRevealed.length === 1 && reducedMotion) {
+        const only = newlyRevealed[0];
+        if ((variantMap[only.variantId]?.rarityRank ?? 1) >= 4) {
+          setCelebratingId(only.instanceId);
+          const doneTimer = window.setTimeout(() => {
+            setCelebratingId((curr) => (curr === only.instanceId ? null : curr));
+          }, 900);
+          revealTimersRef.current.push(doneTimer);
+        }
+      }
+      return;
+    }
+
+    const pulled = newlyRevealed[0];
+    const pulledId = pulled.instanceId;
+    const rank = variantMap[pulled.variantId]?.rarityRank ?? 1;
+
+    setJustFlippedId(pulledId);
+    const clearFlipTimer = window.setTimeout(() => {
+      setJustFlippedId((curr) => (curr === pulledId ? null : curr));
+    }, 700);
+    revealTimersRef.current.push(clearFlipTimer);
+
+    const settleTimer = window.setTimeout(() => {
+      setSettledIds((prev) => {
+        if (prev.has(pulledId)) return prev;
+        const next = new Set(prev);
+        next.add(pulledId);
+        return next;
+      });
+      if (rank >= 4) {
+        setCelebratingId(pulledId);
+        const celebTimer = window.setTimeout(() => {
+          setCelebratingId((curr) => (curr === pulledId ? null : curr));
+        }, 1100);
+        revealTimersRef.current.push(celebTimer);
+      }
+    }, 210);
+    revealTimersRef.current.push(settleTimer);
+  }, [save.activePack, variantMap]);
+
+  // Preload all 5 active pack photos & autographs so flipping cards 1-5 feels instant
+  useEffect(() => {
+    const activePack = save.activePack;
+    if (!activePack) return;
+    const preloaded: HTMLImageElement[] = [];
+    for (const slot of activePack.cards) {
+      const cardDef = catalogMap.get(slot.cardNo);
+      if (!cardDef) continue;
+      const photoImg = new Image();
+      photoImg.decoding = 'async';
+      photoImg.src = assetUrl(cardDef.photoPath);
+      photoImg.decode?.().catch(() => {});
+      preloaded.push(photoImg);
+
+      const v = variantMap[slot.variantId];
+      if (v?.isAuto && cardDef.supportsAuto && cardDef.signaturePath) {
+        const sigImg = new Image();
+        sigImg.decoding = 'async';
+        sigImg.src = assetUrl(cardDef.signaturePath);
+        sigImg.decode?.().catch(() => {});
+        preloaded.push(sigImg);
+      }
+    }
+    return () => {
+      preloaded.length = 0;
+    };
+  }, [activePackKey, catalogMap, variantMap]);
 
   const allRevealedInActive = save.activePack
     ? save.activePack.cards.every((c) => c.revealed)
@@ -151,16 +287,45 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
 
       if (e.key === 'ArrowRight') {
         e.preventDefault();
+        setCelebratingId(null);
+        setJustFlippedId(null);
+        setDealDir('next');
         setSpotlightIndex((prev) => Math.min(packCards.length - 1, prev + 1));
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
+        setCelebratingId(null);
+        setJustFlippedId(null);
+        setDealDir('prev');
         setSpotlightIndex((prev) => Math.max(0, prev - 1));
-      } else if (e.key === ' ' || e.key === 'Enter') {
-        if (tag === 'BUTTON' || tag === 'A') return;
+      } else if (e.key === ' ' || e.code === 'Space') {
+        if (targetEl?.closest('header, .top-header')) return;
         e.preventDefault();
         if (!current.revealed) {
           onRevealSlot(idx);
         } else {
+          setCelebratingId(null);
+          setJustFlippedId(null);
+          setDealDir('next');
+          const nextUnrev = packCards.findIndex((c, i) => i > idx && !c.revealed);
+          if (nextUnrev !== -1) {
+            setSpotlightIndex(nextUnrev);
+          } else if (idx + 1 < packCards.length && !packCards[idx + 1].revealed) {
+            setSpotlightIndex(idx + 1);
+          } else {
+            setSpotlightIndex(packCards.length);
+          }
+        }
+      } else if (e.key === 'Enter') {
+        if ((tag === 'BUTTON' || tag === 'A') && targetEl && targetEl.offsetParent !== null) {
+          return;
+        }
+        e.preventDefault();
+        if (!current.revealed) {
+          onRevealSlot(idx);
+        } else {
+          setCelebratingId(null);
+          setJustFlippedId(null);
+          setDealDir('next');
           const nextUnrev = packCards.findIndex((c, i) => i > idx && !c.revealed);
           if (nextUnrev !== -1) {
             setSpotlightIndex(nextUnrev);
@@ -172,8 +337,8 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [save.activePack, isReviewModeActive, spotlightIndex, onRevealSlot]);
 
   // Active pack sequential spotlight & review
@@ -193,8 +358,13 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
         (c, i) => i > idx && !c.revealed
       );
 
+      const isVisuallyRevealed =
+        currentPulled.revealed && settledIds.has(currentPulled.instanceId);
+      const isFreshHit = celebratingId === currentPulled.instanceId;
+      const isJustFlipped = justFlippedId === currentPulled.instanceId;
+
       const getHitCallout = () => {
-        if (!currentPulled.revealed || vCfg.rarityRank < 4) return null;
+        if (!isVisuallyRevealed || vCfg.rarityRank < 4) return null;
         if (currentPulled.variantId === 'num_1') return '1/1 FOILFRACTOR HIT!';
         if (currentPulled.variantId === 'auto_relic_5') return 'CERTIFIED AUTOGRAPH & RELIC /5 HIT!';
         if (vCfg.isAuto && currentPulled.printRun) return `TOPPS CERTIFIED AUTOGRAPH /${currentPulled.printRun}!`;
@@ -207,21 +377,25 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
       };
 
       const hitCallout = getHitCallout();
-      const hitAuraClass = currentPulled.revealed
+      const hitAuraClass = isVisuallyRevealed
         ? vCfg.rarityRank >= 8
           ? 'hit-aura-tier-high'
           : vCfg.rarityRank >= 4
           ? 'hit-aura-tier-mid'
           : ''
         : '';
-      const showHitShockwave = currentPulled.revealed && vCfg.rarityRank >= 4;
+      const showHitShockwave = isFreshHit && vCfg.rarityRank >= 4;
+      const showSecondaryShockwave = isFreshHit && vCfg.rarityRank >= 8;
       const showMajorConfetti =
-        currentPulled.revealed &&
+        isFreshHit &&
         (vCfg.isAuto || vCfg.isRelic || currentPulled.printRun === 1 || vCfg.rarityRank >= 8);
 
       const isCurrentLandscape = def?.orientation === 'landscape';
 
       const handleNextCard = () => {
+        setCelebratingId(null);
+        setJustFlippedId(null);
+        setDealDir('next');
         if (nextUnrevealedAfterCurrent !== -1) {
           setSpotlightIndex(nextUnrevealedAfterCurrent);
         } else if (idx + 1 < cards.length && !cards[idx + 1].revealed) {
@@ -232,6 +406,9 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
       };
 
       const handleRevealAllClick = () => {
+        clearRevealTimers();
+        setCelebratingId(null);
+        setJustFlippedId(null);
         onRevealAll();
         setSpotlightIndex(cards.length);
       };
@@ -247,8 +424,8 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
               <h2 className="rip-header-title">
                 第 {idx + 1} / {cards.length} 张<span className="rip-header-substage"> · 逐张揭晓</span>
               </h2>
-              <p className={`rip-sub-hint ${!currentPulled.revealed ? 'is-unrevealed' : ''}`}>
-                {currentPulled.revealed
+              <p className={`rip-sub-hint ${!isVisuallyRevealed ? 'is-unrevealed' : ''}`}>
+                {isVisuallyRevealed
                   ? `${def?.title ?? ''} · ${vCfg.name}${
                       currentPulled.serialNumber && currentPulled.printRun
                         ? ` (${formatSerial(currentPulled.serialNumber, currentPulled.printRun)})`
@@ -258,36 +435,48 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
               </p>
             </div>
 
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', flexShrink: 0 }}>
-              <button
-                type="button"
-                className="btn-secondary rip-reveal-all-btn"
-                onClick={handleRevealAllClick}
-              >
-                <Eye size={15} />
-                <span>一键翻完整包</span>
-              </button>
-            </div>
+            {!allRevealed && (
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  className="btn-secondary rip-reveal-all-btn"
+                  onClick={handleRevealAllClick}
+                >
+                  <Eye size={15} />
+                  <span>一键翻完整包</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Single-Card Center Spotlight */}
           <div className="spotlight-stage">
-            {hitCallout && (
-              <div
-                className="spotlight-hit-banner variant-accent"
-                data-variant={currentPulled.variantId}
-                style={{ ['--v-accent' as string]: vCfg.badgeColor }}
-              >
-                <Sparkles size={14} />
-                <span>{hitCallout}</span>
-              </div>
-            )}
+            <div className="spotlight-hit-slot">
+              {hitCallout && (
+                <div
+                  className={`spotlight-hit-banner variant-accent ${isFreshHit ? 'is-fresh-hit' : ''}`}
+                  data-variant={currentPulled.variantId}
+                  style={{ ['--v-accent' as string]: vCfg.badgeColor }}
+                >
+                  <Sparkles size={14} />
+                  <span>{hitCallout}</span>
+                </div>
+              )}
+            </div>
 
-            <div className={`spotlight-stack-wrap ${hitAuraClass} ${isCurrentLandscape ? 'is-landscape' : ''}`}>
+            <div className={`spotlight-stack-wrap ${hitAuraClass} ${isCurrentLandscape ? 'is-landscape' : ''} ${isJustFlipped ? 'is-just-flipped' : ''}`}>
               {showHitShockwave && (
                 <div
                   key={`wave-${currentPulled.instanceId}`}
                   className={`hit-shockwave-ring ${isCurrentLandscape ? 'is-landscape' : ''}`}
+                  style={{ ['--hit-color' as string]: vCfg.badgeColor }}
+                  aria-hidden="true"
+                />
+              )}
+              {showSecondaryShockwave && (
+                <div
+                  key={`wave2-${currentPulled.instanceId}`}
+                  className={`hit-shockwave-ring is-secondary ${isCurrentLandscape ? 'is-landscape' : ''}`}
                   style={{ ['--hit-color' as string]: vCfg.badgeColor }}
                   aria-hidden="true"
                 />
@@ -320,7 +509,7 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
                 </>
               )}
               {def && (
-                <div key={`deal-${currentPulled.instanceId}`} className="spotlight-card-deal">
+                <div key={`deal-${currentPulled.instanceId}`} className={`spotlight-card-deal deal-${dealDir}`}>
                   <TradingCard
                     key={currentPulled.instanceId}
                     collection={collection}
@@ -329,7 +518,7 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
                     serialNumber={currentPulled.serialNumber}
                     printRun={currentPulled.printRun}
                     revealed={currentPulled.revealed}
-                    isNewCardNo={currentPulled.revealed && currentPulled.isNewCardNo}
+                    isNewCardNo={isVisuallyRevealed && currentPulled.isNewCardNo}
                     onFlip={() => onRevealSlot(idx)}
                     onInspect={() => onInspectCard(def.cardNo)}
                     spotlight
@@ -339,39 +528,53 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
             </div>
 
             <div className="spotlight-controls">
-              {!currentPulled.revealed ? (
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => onRevealSlot(idx)}
-                >
-                  <span>翻开第 {idx + 1} 张</span>
-                </button>
-              ) : (
-                <>
-                  {def && (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => onInspectCard(def.cardNo)}
-                    >
-                      <span>查看详情 / 卡背</span>
-                    </button>
-                  )}
+              <div
+                key={currentPulled.revealed ? 'revealed' : 'unrevealed'}
+                className="spotlight-controls-group"
+              >
+                {!currentPulled.revealed ? (
                   <button
                     type="button"
-                    className="btn-gold"
-                    onClick={handleNextCard}
+                    className="btn-primary"
+                    onClick={(e) => {
+                      if (e.detail > 0) e.currentTarget.blur();
+                      onRevealSlot(idx);
+                    }}
                   >
-                    <span>
-                      {allRevealed
-                        ? '查看本包 5 张总览'
-                        : `下一张 (${idx + 2}/${cards.length})`}
-                    </span>
-                    <ArrowRight size={17} />
+                    <span>翻开第 {idx + 1} 张</span>
                   </button>
-                </>
-              )}
+                ) : (
+                  <>
+                    {def && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={(e) => {
+                          if (e.detail > 0) e.currentTarget.blur();
+                          onInspectCard(def.cardNo);
+                        }}
+                      >
+                        <span>查看详情 / 卡背</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-gold"
+                      onClick={(e) => {
+                        if (e.detail > 0) e.currentTarget.blur();
+                        handleNextCard();
+                      }}
+                    >
+                      <span>
+                        {allRevealed
+                          ? '查看本包 5 张总览'
+                          : `下一张 (${idx + 2}/${cards.length})`}
+                      </span>
+                      <ArrowRight size={17} />
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
             <div className="spotlight-kbd-hint">
               快捷键：空格翻卡 / 下一张 · ← → 切换卡位
@@ -390,7 +593,15 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
                     className={`spotlight-thumb-slot ${isCurrent ? 'is-current' : ''} ${
                       slotCard.revealed ? 'is-revealed' : ''
                     } ${slotCard.revealed && sDef?.orientation === 'landscape' ? 'is-landscape-thumb' : ''}`}
-                    onClick={() => setSpotlightIndex(sIdx)}
+                    onClick={(e) => {
+                      if (e.detail > 0) e.currentTarget.blur();
+                      if (sIdx !== idx) {
+                        setCelebratingId(null);
+                        setJustFlippedId(null);
+                        setDealDir(sIdx > idx ? 'next' : 'prev');
+                        setSpotlightIndex(sIdx);
+                      }
+                    }}
                     title={slotCard.revealed && sDef ? sDef.title : `第 ${sIdx + 1} 张`}
                   >
                     {slotCard.revealed && sDef ? (
@@ -398,6 +609,7 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
                         <img
                           src={assetUrl(sDef.photoPath)}
                           alt={sDef.title}
+                          decoding="async"
                           style={{ objectPosition: sDef.photoPosition || '50% 20%' }}
                         />
                         <span
@@ -414,6 +626,7 @@ export const BoxStageView: React.FC<BoxStageViewProps> = ({
                         <img
                           src={assetUrl(collection.compactCrestAsset ?? collection.crestAsset)}
                           alt=""
+                          decoding="async"
                           className={collection.crestShape === 'wide' ? 'is-wide-logo' : undefined}
                         />
                         <span>#{sIdx + 1}</span>
